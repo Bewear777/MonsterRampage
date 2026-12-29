@@ -13,7 +13,8 @@ svg{display:inline-block;width:1.3em;height:1.3em;flex:none;vertical-align:middl
 [hidden]{display:none!important}
 #home{isolation:isolate;--cx:32%;--p:min(1.012vh,.727vw)}
 .island,.sun,#sparks{position:absolute;inset:0;pointer-events:none}
-.island{z-index:-3;background:url('art/island.webp') 50% 50%/100% 100% no-repeat}
+:root{--island:url('art/island.webp')}
+.island{z-index:-3;background:var(--island) 50% 50%/100% 100% no-repeat}
 .sun{z-index:-2;background:linear-gradient(0deg,#052e264d,transparent 23%),radial-gradient(ellipse at 29% 42%,transparent 42%,#092f2b29 96%)}
 #sparks{z-index:-1}
 #sparks i{position:absolute;background:#fff3a2;width:5px;height:5px;box-shadow:0 0 7px 3px #ffe462;border-radius:50%;animation:drift 6s ease infinite both}
@@ -425,3 +426,136 @@ body.touch #controls{bottom:max(5%,env(safe-area-inset-bottom))}
 .modDesc{margin:.06em 0 .58em;text-align:center;padding:.51em;border-radius:.77em;background:#ecddff;color:#49216a;font-size:.91em}
 @media(orientation:portrait){#panel .mode .seg button{font-size:.92em}.sheet .actions{gap:.46em}.sheet .actions .btn{font-size:.94em;padding:.6em .71em}}
 @media(orientation:landscape) and (max-width:760px){#panel .mode .seg button{font-size:.94em}}
+
+/* Keep controls inside the usable screen while the scenery stays edge to edge. */
+:root{
+ --safe-l:env(safe-area-inset-left,0px);--safe-r:env(safe-area-inset-right,0px);
+ --safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px)
+}
+body{height:100dvh;-webkit-text-size-adjust:100%}
+#rotate{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1em;padding:8vw;color:var(--cream);text-align:center;text-shadow:0 2px 3px #153433;background:linear-gradient(#1648425c,#103e38f5 77%),var(--island) 24% center/cover;touch-action:none}
+#rotate img{width:min(78vw,40vh);margin-bottom:5vh;transform:rotate(-5deg);filter:drop-shadow(0 6px 6px #243a3199)}
+#rotate h2{color:#ffeb9f;font-size:clamp(23px,6.6vw,36px);letter-spacing:.04em}
+#turnHint{line-height:1.75;font-size:clamp(15px,4.1vw,22px)}
+.turn-phone{width:3.3em;height:5.7em;border:.32em solid var(--cream);border-radius:.95em;position:relative;background:#0a3627ad;box-shadow:0 2px 1em #ffcd5652;animation:rotatePhone 2.8s ease-in-out infinite;transform:rotate(-90deg)}
+.turn-phone:before,.turn-phone:after{content:'';position:absolute;bottom:.22em;left:35%;width:30%;height:.23em;background:#fff2b0;border-radius:1em}
+.turn-phone:after{bottom:auto;top:.26em;left:45%;width:10%}
+@keyframes rotatePhone{0%,12%{transform:none}55%,100%{transform:rotate(-90deg)}}
+#modal{--gap:clamp(16px,4vh,48px);padding:calc(var(--safe-t) + var(--gap)) calc(var(--safe-r) + max(20px,4vw)) calc(var(--safe-b) + var(--gap)) calc(var(--safe-l) + max(20px,4vw))}
+.heading,.lootHead,.sheet .actions{flex:none}
+.scroll{min-height:0;overscroll-behavior:contain}
+#controls{right:calc(var(--safe-r) + 3%);bottom:calc(var(--safe-b) + 4%);touch-action:none}
+#stick{left:calc(var(--safe-l) + 7%);bottom:calc(var(--safe-b) + 6%)}
+.life,.clock,.tools{top:calc(var(--safe-t) + 2.8%)}
+.life,.gear{left:calc(var(--safe-l) + 2%)}
+.tools{right:calc(var(--safe-r) + 2%)}
+.bossbar{top:calc(var(--safe-t) + 3.2% + 4.65em)}
+#banner,#toast{max-width:calc(94% - var(--safe-l) - var(--safe-r));white-space:normal;width:max-content}
+.action{touch-action:none}
+.action i{font-variant-numeric:tabular-nums;pointer-events:none}
+body.touch #stick{width:clamp(84px,24vmin,146px);border-color:#fff8dfc7;background:radial-gradient(circle,#24433118 37%,#15372e54 38%);box-shadow:0 0 0 3px #163c3859,inset 0 0 .75em #14393159}
+body.touch #stick b{border:2px solid #fff9d6;background:linear-gradient(#fffde6c9,#ffecada3);box-shadow:0 3px 4px #392d255e,inset 0 -3px 2px #c0995c52}
+body.touch #controls{align-items:flex-end;gap:clamp(13px,2.1vw,24px);font-size:clamp(13px,3.52vmin,22px)}
+body.touch .action{width:4.7em;height:4.7em}
+body.touch .action.big{width:5.36em;height:5.36em;margin-bottom:1.48em}
+body.touch .round{min-width:37px;min-height:37px}
+body.touch .action b{font-size:.87em}
+
+.outfit{display:block;width:100%;height:auto;aspect-ratio:6/5;pointer-events:none}
+.look{display:block;position:relative;overflow:hidden;border-radius:.9em;background:radial-gradient(ellipse at 50% 40%,#fffbe9,#ffe4a3 67%,#f4b65b);border:2px solid #ce8a41;box-shadow:inset 0 0 0 2px #fff3cd,0 2px #a26131}
+.look span{position:absolute;bottom:0;right:0;font-size:1.05em;line-height:1.2;color:white;background:#2c8a77;padding:0 .12em;border-top-left-radius:.5em;pointer-events:none}
+.fitting{display:grid;grid-template-columns:22% minmax(0,1fr);align-items:center;gap:.8em;margin-bottom:.3em}
+.fitting .inventory{grid-template-columns:repeat(6,minmax(0,1fr))}
+.fitting .infoRow{font-size:.92em;gap:.31em;margin-top:0}
+.fitting .infoRow span{padding:.37em .46em}
+.fitting .slot b{font-size:.86em}
+.lootHead{display:flex;align-items:center;justify-content:center;gap:1.2em;margin-bottom:.68em}
+.lootHead .heading{flex:0 1 auto}
+.lootHead .look{width:6.1em;flex:none}
+.lootHead .sub,.lootHead h2{margin-bottom:0}
+.outfitDetail .outfit{max-width:min(63vh,420px);margin:0 auto .6em}
+.shop .modDesc{margin-top:1em}
+@media(orientation:landscape){
+ #home{position:absolute;inset:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);width:auto;height:auto;overflow:visible}
+ .island,.sun{inset:calc(0px - var(--safe-t)) calc(0px - var(--safe-r)) calc(0px - var(--safe-b)) calc(0px - var(--safe-l))}
+ #panel{max-height:calc(100% - 28px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+ .life .meter span{font-variant-numeric:tabular-nums}
+}
+@media(orientation:landscape) and (max-height:650px){
+ #nav{left:auto;right:48%;top:3%;gap:9px}
+ .logo{width:min(27%,46vh)}
+ #panel{top:50%;width:min(43%,77vh);left:75%;font-size:clamp(11px,2.85vh,13px)}
+ #home{--cx:28.5%}
+ .pick{width:min(9.2vw,14.4vh)}
+ #panel .seg button{min-height:26px}
+ #panel .actions button{min-height:32px}
+ .life{padding:.27em .68em .34em .36em;gap:.45em}
+ .avatar{width:3.15em;height:3.15em}
+ .meters{width:clamp(100px,16vw,172px)}
+ .meter.hp{height:1.3em}
+ .clock{padding:.21em .95em}
+ .clock b{font-size:1.36em}
+ .bossbar{top:calc(var(--safe-t) + 2.8% + 4.23em);width:min(23em,35%)}
+ #banner{top:calc(var(--safe-t) + 2.8% + 3.95em);font-size:13px;padding:.37em 1.05em}
+ #hud:has(.bossbar)~#banner{top:calc(var(--safe-t) + 2.8% + 5.65em)}
+ #modal{--gap:16px}
+ .sheet{padding:.7em .96em .86em}
+ .sheet .close{top:-.53em;right:-.48em}
+ .sheet .fitting h3{margin:.28em 0}
+ .fitting .inventory{gap:.36em}
+ .fitting .slot b{font-size:.98em}
+ .fitting .infoRow{font-size:1em}
+ .fitting .look{max-width:10.4em}
+ .lootHead .look{width:5.26em}
+ .outfitDetail .scroll{display:grid;grid-template-columns:56% minmax(0,1fr);align-items:center;gap:.8em}
+ .outfitDetail .inventory{grid-template-columns:repeat(2,1fr)}
+ .outfitDetail .inventory .emblem{display:grid}
+ .outfitDetail .outfit{max-width:min(65vh,100%);margin:0 auto}
+}
+@media(orientation:landscape) and (max-height:480px){
+ .sheet.shop .heading,.outfitDetail .heading{display:flex;align-items:center;justify-content:center;gap:1em}
+ .shop .heading .sub,.outfitDetail .heading .sub{margin-bottom:.28em}
+ .shop .fitting .btn{padding:.4em .84em}
+ .shop .fitting{grid-template-columns:20% minmax(0,1fr)}
+ .shop .store{margin-top:.62em}
+ .shop .store .card{padding:.3em;gap:.21em}
+ .shop .store .card .desc{gap:.15em}
+ .shop .store .card p{line-height:1.36}
+ .sheet .actions{margin-top:.18em}
+ .sheet .actions .primary{font-size:1.28em;padding:.43em 1em}
+ .sheet .actions .btn{padding:.54em .94em}
+ #panel .line b{display:none}
+}
+@media(orientation:landscape) and (max-height:370px){
+ #panel{font-size:10.5px;line-height:1.24;gap:.31em;padding:.65em 1em .77em}
+ #panel .evgrid i{height:2.9em}
+ #panel .seg button{min-height:24px}
+ #panel .actions button{min-height:29px}
+ .actor{width:min(39vh,32vw);bottom:37%}
+ #squad{bottom:23%}
+ .pick{font-size:10px}
+ .sheet.shop{padding:.5em .9em .79em}
+ .shop .fitting{grid-template-columns:17% minmax(0,1fr)}
+ .store .card .emblem{display:none}
+ .sheet.shop .store .card{padding:.32em .15em}
+ .shop .line .btn{padding:.28em .66em}
+ .shop .fitting .slot{padding:.21em .05em}
+ .shop .store{margin-top:.44em}
+ .outfitDetail .inventory .emblem{display:none}
+}
+@media(orientation:landscape) and (max-width:700px){
+ .tools{gap:.4em}
+ .tools .money{padding:.31em .43em}
+ #nav{gap:6px}
+ .logo{width:25%}
+ .life .meters{width:14vw}
+ .fitting .inventory{gap:.22em}
+ .fitting .slot b{font-size:.86em}
+ .fitting .infoRow span{padding:.3em .33em}
+ .helpbar{display:none}
+}
+@media(orientation:portrait){
+ .fitting{grid-template-columns:28% minmax(0,1fr)}
+ .fitting .inventory{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .shop .line{flex-wrap:wrap}
+}

@@ -2,7 +2,7 @@
 const { readFileSync }=require('node:fs');
 const { join }=require('node:path');
 const vm=require('node:vm');
-const source=['data.js','game.js'].map(name=>readFileSync(join(__dirname,'..',name),'utf8')).join('\n');
+const source=['data.js','game.js','encounters.js','terrain.js'].map(name=>readFileSync(join(__dirname,'..',name),'utf8')).join('\n');
 const tests=String.raw`const assert=require("node:assert/strict");
 let count=0;
 const b={view(){},sound(){},note(){},save(){},discover(){},evolved(){},unlock(){},finish(){},trail:-1};

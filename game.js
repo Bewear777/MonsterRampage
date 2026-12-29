@@ -1,7 +1,13 @@
 const min=Math.min,max=Math.max,abs=Math.abs,rand=Math.random,pi=Math.PI,tau=pi*2,cos=Math.cos,sin=Math.sin,hyp=Math.hypot,clamp=(n,a,b)=>max(a,min(b,n)),roll=n=>Math.floor(rand()*n),choice=a=>a[roll(a.length)],ids=n=>Array.from({length:n},(_,i)=>i),dist=(a,b)=>hyp(a.x-b.x,a.y-b.y),angle=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x),offset=(p,a,r)=>({x:p.x+r*cos(a),y:p.y+r*sin(a)});
 function drawN(arr,n=3){let pool=arr.slice(),out=[];while(pool.length&&out.length<n){let v=choice(pool);out.push(v);pool=pool.filter(x=>x!==v)}return out}
-const W=1420,H=884,X=72,Y=57;
+const W=2840,H=1768,X=72,Y=57;
 const inkFx=['#ff883d','#c881ff','#ffdf55','#b9acff','#48f8bc','#fff2c0','#ffbe65','#72fbff','#88dfff','#fff6bd','#8affdc','#ffdf71','#ff9260','#8cc8ff','#b56eff'];
+// Continue from the wave 20 endpoint across biome rotations.
+function endurance(heat,boss){
+ const h=min(heat,40),tail=max(0,heat-40);
+ return boss?1+.058*h+.00055*h*h+tail*(.102+.00028*tail)
+            :1+.051*h+.0004*h*h+tail*(.083+.00015*tail)
+}
 class Run{
  constructor(who,diff,bridge){
  this.bridge=bridge;this.who=who;this.diff=diff;this.wave=1;this.endless=false;this.mod=-1;this.cleared=0;this.foes=[0,1,2,3];this.round=0;this.rush=false;this.order=[];this.finds=0;this.level=1;this.xp=0;this.gold=8;this.kills=0;this.sec=0;this.points=0;
@@ -43,7 +49,7 @@ class Run{
  graft(n){return this.grafts.includes(n)}
  evo(n){return this.route>=0&&this.cfg===n}
  family(k){return this.gen.filter(v=>fam(v)===k&&this.jam!==v).length}
- damage(){let p=this.p;return (this.mod===3?1.5:1)*(1+p.atk+this.phase*.14+(this.has(22)?.18:0)+(this.has(25)?.65:0)+(this.has(27)?.75:0)+(this.has(56)?min(.6,Math.floor(this.gold/5)*.04):0)+(this.family(2)>=4?min(.6,(this.wkills||0)*.01):0)+(this.graft(5)?.45:0)+(this.has(64)&&p.hp>this.maxhp*.7?.35:0)+(this.has(67)&&p.shield>0?.45:0))*(p.rage>0?1.55:1)*[1.23,1,.95][this.diff]}
+ damage(){let p=this.p;return (this.field?.power>0?1.24:1)*(this.mod===3?1.5:1)*(1+p.atk+this.phase*.14+(this.has(22)?.18:0)+(this.has(25)?.65:0)+(this.has(27)?.75:0)+(this.has(56)?min(.6,Math.floor(this.gold/5)*.04):0)+(this.family(2)>=4?min(.6,(this.wkills||0)*.01):0)+(this.graft(5)?.45:0)+(this.has(64)&&p.hp>this.maxhp*.7?.35:0)+(this.has(67)&&p.shield>0?.45:0))*(p.rage>0?1.55:1)*[1.23,1,.95][this.diff]}
  rate(){let p=this.p;return (this.mod===2?1.45:1)*(1+p.rate+(this.has(21)?.2:0)+(this.family(4)>=2?.18:0)+(this.graft(8)?.35:0)+(this.has(69)?.3:0)+(this.overdrive>0?.72:0)+(p.hp<this.maxhp/2?((this.has(24)?.55:0)+(this.family(2)>=2?.35:0)):0)+(p.rage>0?.67:0)+(this.family(4)>=6&&this.t%7<3?.9:0))*(this.has(25)?.82:1)}
  go(view){this.view=view;this.bridge.view(view)}
  sound(key){this.bridge.sound(key)}
@@ -61,11 +67,14 @@ class Run{
  shield(n){this.p.shield=min(this.maxhp*1.5,this.p.shield+n*(this.family(3)>=2?1.35:1))}
  tick(key,dt,gap,fn){let n=(this.clock[key]??.36)-dt;if(n<=0){n=gap;fn()}this.clock[key]=n}
  start(){
- this.bridge.save();this.clear();this.overdrive=0;this.sink=null;this.garden=null;this.shower=0;this.dodged=false;this.cache=null;this.found=false;this.t=0;this.limit=(30+(this.wave%5)*2)*(this.has(58)?.8:1);
+ this.bridge.save();this.clear();
+ this.field=new Encounters();this.terrain=new Terrain(this.bossId);
+ this.swing=0;this.nextArc=0;this.nextBloom=0;this.evading=0;this.cast=0;
+ this.overdrive=0;this.sink=null;this.garden=null;this.shower=0;this.dodged=false;this.cache=null;this.found=false;this.t=0;this.limit=(30+(this.wave%5)*2)*(this.has(58)?.8:1);
  this.timer=this.grade?60:this.limit;this.wkills=0;this.combo=0;this.hits=0;this.bites=0;this.mateHits=0;this.split=0;this.lastHunt=0;this.spawnDelay=.18;this.revives=(this.has(38)?1:0)+(this.family(3)>=6?1:0)+(this.family(2)>=6?1:0);
- Object.assign(this.p,{x:this.grade?W/2-132:W/2,y:this.grade?H*.59:H/2,ifr:1.55,dash:0,dcd:0,scd:0,rage:this.has(43)?5:0,walk:false,hit:0,r:this.has(34)?23:19});
+ Object.assign(this.p,{x:this.grade?W/2-132:W/2,y:this.grade?H/2+68:H/2,ifr:1.55,dash:0,dcd:0,scd:0,rage:this.has(43)?5:0,walk:false,hit:0,r:this.has(34)?23:19});
  this.p.shield=min(this.p.shield,40);this.shield((this.has(30)?22:0)+(this.graft(1)?35:0)+(this.who===7?22:0)+(this.graft(17)?30:0)+(this.graft(10)?55:0)+(this.has(67)?40:0));this.org.forEach(o=>o.cd=.12);
- if(this.grade){this.boss=this.spawn(bossModel(this.foe),false,W/2+166,H*.48);this.timer=60}
+ if(this.grade){this.boss=this.spawn(bossModel(this.foe),false,W/2+166,H/2-32);this.timer=60}
  for(let i=0;i<5+min(18,Math.floor(this.wave/3));i++)this.spawn();
  if(!this.grade){for(let j of [-1,1])this.spawn(5,false,this.p.x+231*j,this.p.y+116*j)}
  this.hazard=6.7;this.meteor=3;this.spiral=4.2;
@@ -78,21 +87,31 @@ class Run{
  if(this.has(12)){this.ally(this.who,12);this.ally(this.who,12)}
  this.queue=[];this.go('play');this.sound('begin');this.notice(this.grade?bossNames[this.foe]+' 来袭！':(this.mod>=0?anomalies[this.mod][0]:worlds[this.bossId])+'  ·  '+this.scene)
  }
+ // Sample the playable annulus even from a corner. Avoid the old
+ // opposite-edge fallback and its multi-second empty pursuit.
+ spawnPoint(near=326,far=600){
+ for(let i=0;i<12;i++){
+ let pos=offset(this.p,rand()*tau,near+rand()*(far-near));
+ if(pos.x>=X&&pos.x<=W-X&&pos.y>=Y&&pos.y<=H-Y)return pos
+ }
+ return offset(this.p,angle(this.p,{x:W/2,y:H/2}),near)
+ }
  spawn(id=null,elite=false,x,y){
  if(this.en.length>98)return;
  if(id==null){let list=[5,5,6,6];if(this.wave>=2)list.push(7);if(this.wave>=4)list.push(8);if(this.wave>=7)list.push(9,9);id=rand()<.245?23+this.bossId:choice(list)}
- if(x==null){let a=rand()*tau,d=300+rand()*325,pt=offset(this.p,a,d);x=clamp(pt.x,X,W-X);y=clamp(pt.y,Y,H-Y);if(hyp(x-this.p.x,y-this.p.y)<260){x=this.p.x<W/2?W-X:X;y=Y+rand()*(H-2*Y)}}
+ if(x==null)({x,y}=this.spawnPoint());
+ x=clamp(x,X,W-X);y=clamp(y,Y,H-Y);
  let boss=id>=10&&id<23,k=boss?this.bossId:id>=23?id-18:id-5,n=min(20,this.wave),mode=[.76,1+n*.027,1.48+n*.055][this.diff],hp=mode*(boss?[1960,5650,11900,21500][k]:(14+n*2.7+n*n*.23)*[.79,1.22,.92,1.4,1.11,.83,1.03,1.32,.85][k]*(elite?2.45:1));
  if(this.heat>0){
  // New chapters revisit the same arenas, while threat always increases.
  let h=this.heat;
- hp*= (boss?21500/[1960,5650,11900,21500][k]:1)*(1+.064*h+.0011*h*h);
+ hp*= (boss?21500/[1960,5650,11900,21500][k]:1)*endurance(h,boss);
  }
  if(this.mod===5)hp*=1.3;
  if(boss&&!this.rush)hp*=[1,1.37,1.74][this.diff];
  if(boss&&this.rush)hp*=[1.04,1.56,1.12,1.58,1.18,1.57,1.27,1.62][this.round];
  let e={id,x,y,uid:++this.uid,r:boss?46:elite?24:15,hp,max:hp,boss,elite,speed:(boss?50+k*7:[74,52,48,42,93,79,57,77,81][k]+n*2.65)*[.81,1.06,1.23][this.diff]*(.9+rand()*.21),act:boss?2.2:1+rand()*3,blink:0,slow:0,burn:0,venom:0,charge:0,vx:0,vy:0,mark:elite?roll(4):-1,step:0};
- if(this.heat>0)e.speed*=1+min(.52,this.heat*.011);
+ if(this.heat>0)e.speed*=1+min(.42,this.heat*.009);
  if(!boss&&this.mod===2)e.speed*=1.3;
  if(e.mark===0)e.hp=e.max*=1.33;if(e.mark===1)e.speed*=1.31;this.en.push(e);return e
  }
@@ -101,7 +120,7 @@ class Run{
  rage(n){let p=this.p;if(p.rage>0)return;p.fury+=n*(this.has(23)?1.55:1);if(p.fury>=100){p.fury=0;p.rage=this.has(28)?9:5;this.fxAt(p,'#ffb424',192,.65);this.sound('power');this.notice('奶凶暴走！');if(!this.who)this.radial(p,15,34,0);if(this.who===1)this.heal(26);if(this.who===2)this.shield(35);if(this.who===3)for(let i=0;i<3;i++)this.ally(3,6);if(this.who===4)this.blast(p,226,70,'#49fda5');
  if(this.who===5)this.radial(p,19,46,8,{pierce:3});if(this.who===6){this.chain(p,10,66);p.dcd=0}if(this.who===7)this.shield(46);
  if(this.who===8){this.heal(24);this.blast(p,188,96,'#69fefe',10)}if(this.who===9)this.seekers(9,46,3);
- if(this.has(65))this.blast(p,1800,96,'#ffa525')}}
+ if(this.has(65))this.blast(p,hyp(W,H),96,'#ffa525')}}
  hit(e,n,kind=-1,fromAlly=false){
  if(!e||e.hp<=0||this.view!=='play')return;
  let p=this.p,d=n*this.damage()*(this.has(29)&&e.boss?1.65:1);let primary=kind!==-1;
@@ -112,6 +131,10 @@ class Run{
  if(this.graft(18)&&dist(p,e)<180)d*=1.55;
  if(this.graft(23)&&e.boss)d*=1.45;
  if(this.graft(15)&&primary)e.slow=1.8;
+ if(primary){
+ if(kind===7)this.terrain.trigger(this,e,true);
+ if(kind===0||this.who===0||this.family(0)>=2)this.terrain.trigger(this,e,false)
+ }
  if(kind===1)e.venom=2.1;
  if(kind===8)e.slow=2;
  if(kind===0||primary&&(this.who===0||this.family(0)>=2)){e.burn=2;e.fire=max(e.fire||0,n*.14)}
@@ -141,17 +164,33 @@ class Run{
  if(this.has(61)&&!e.zapped){e.zapped=true;this.fxAt({x:e.x-18,y:e.y-164},'#5bf3ff',3,.21,'bolt',e);this.hit(e,26)}
  if(this.has(68)&&this.hits%10===0)this.seekers(2,21,2);
  if(e.venom>0&&e.burn>0&&!(e.react>0)){e.react=.9;this.react(e,0)}
- if(kind===7&&e.slow>0&&!(e.frost>0)){e.frost=.8;this.react(e,1)}
+ if(kind===7&&(e.slow>0||e.freeze>0)&&!(e.frost>0)){e.frost=.8;this.react(e,1)}
  if(this.has(0)&&this.hits%5===0)this.blast(e,79,18,'#ff9827');
  if(fromAlly&&this.family(1)>=6)this.blast(e,72,17,'#ffffb3')
  }
  }
- react(e,k){this.blast(e,105,(this.family(0)>=4?2:1)*(k?37:30),k?'#74f8ff':'#ffb645');this.pop(e,k?'碎冰':'爆燃',k?'#b9ffff':'#ffd468',19);if(!this.discovery.includes(k)){this.discovery.push(k);this.notice('发现联动 · '+lore[k][0])}}
+ react(e,k){
+ // Secondary hits are neutral. Bound the cascades in a dense pack.
+ if(k&&this.t>=this.nextArc){
+ this.nextArc=this.t+.72;
+ let start=e,seen=[e.uid];
+ for(let i=0;i<3;i++){
+ let v=this.closest(start,172,seen);if(!v)break;
+ seen.push(v.uid);v.slow=max(v.slow,1.25);
+ if(!v.boss)v.freeze=max(v.freeze||0,.38);
+ this.fxAt(start,'#92f9ff',3,.25,'bolt',v);
+ this.hit(v,24-4*i);start=v
+ }
+ }else if(!k&&this.t>=this.nextBloom){
+ this.nextBloom=this.t+1.8;
+ this.aura(e,112,7,1,1.42,.16)
+ }
+ this.blast(e,105,(this.family(0)>=4?2:1)*(k?37:30),k?'#74f8ff':'#ffb645');this.pop(e,k?'碎冰':'爆燃',k?'#b9ffff':'#ffd468',19);if(!this.discovery.includes(k)){this.discovery.push(k);this.notice('发现联动 · '+lore[k][0])}}
  blast(a,r,d,c,k=-1,knock=0){this.fxAt(a,c,r,.38);for(let e of this.en){if(e.hp<=0||dist(a,e)>r+e.r)continue;this.hit(e,d,k);if(knock&&!e.boss){let t=angle(a,e);e.vx=cos(t)*knock;e.vy=sin(t)*knock}}}
  hurt(n,enemy){
  let p=this.p;if(p.ifr>0||p.dash>0||p.rage>0&&this.has(28)||this.view!=='play')return;
  let arm=p.arm+(this.evo(22)?.08*this.phase:0)+(this.graft(19)?.18:0)+(this.has(33)?.14:0)+(this.has(19)?.18:0)+(this.evo(1)?this.phase*.095:0)+(this.evo(7)?min(this.phase*.12,this.gold*.005):0);
- n*=(1+.024*this.heat)*(this.mod===3?1.35:1)*[.64,1,1.28][this.diff]*(1-min(.73,arm))*(this.has(27)?1.3:1)*(this.graft(5)?1.15:1);
+ n*=(1+.018*min(this.heat,40)+.009*max(0,this.heat-40))*(this.mod===3?1.35:1)*[.64,1,1.28][this.diff]*(1-min(.73,arm))*(this.has(27)?1.3:1)*(this.graft(5)?1.15:1);
  let s=min(p.shield,n);p.shield-=s;n=Math.ceil(n-s);p.hp-=n;p.hit=.26;p.ifr=.78;this.shake=6;
  this.sound('hurt');this.pop(p,n?('−'+n):'格挡',n?'#ff8c8a':'#abfcff',23);this.rage(8);
  if(enemy?.mark===3)enemy.hp=min(enemy.max,enemy.hp+n*2);
@@ -185,11 +224,11 @@ class Run{
  if(this.has(46))this.org.forEach(o=>o.cd=0);
  if(this.evo(11))for(let j=0;j<this.phase;j++)this.ally(3,5,3,1,offset(p,tau*j/this.phase,24))
  }
- dodge(){if(this.perfect)return;this.perfect=true;this.dodged=true;if(this.has(66))this.heal(6);if(this.mod===4){this.heal(10);this.shield(12)}this.rage(30);this.p.ifr=.67;this.pop(this.p,'完美闪避','#ffe869',22);this.blast(this.p,137,32,'#d7fafd',-1,185);if(this.has(26)){this.p.scd=0;this.purge()}}
+ dodge(){if(this.perfect)return;this.perfect=true;this.dodged=true;this.evading=.42;if(this.has(66))this.heal(6);if(this.mod===4){this.heal(10);this.shield(12)}this.rage(30);this.p.ifr=.67;this.pop(this.p,'完美闪避','#ffe869',22);this.blast(this.p,137,32,'#d7fafd',-1,185);if(this.has(26)){this.p.scd=0;this.purge()}}
  purge(){this.shots=this.shots.filter(q=>!q.bad);this.fxAt(this.p,'#c7ffff',382,.48)}
  bite(){let p=this.p;this.blast(p,171,43+18*this.phase,'#fc8072',5);if(this.closest(p,192))this.heal(2+this.phase)}
  skill(){
- let p=this.p;if(this.view!=='play'||p.scd>0)return;p.scd=this.sc;p.ifr=max(p.ifr,.34);
+ let p=this.p;if(this.view!=='play'||p.scd>0)return;this.cast=.56;p.scd=this.sc;p.ifr=max(p.ifr,.34);
  this.pop(p,beasts[this.who][5],'#ffe679',21);this.sound('power');this.shake=4;
  switch(this.who){
  case 0:this.blast(p,214,78,'#ff8635',0,404);this.radial(p,18,36,0,{pierce:2,r:10});break;
@@ -216,6 +255,8 @@ class Run{
  range=([174,404,492,0,490,123,137,460,469,345,169,0,337,540,435][k]||0)*m;
  o.cd-=dt*this.rate();if(o.cd>0||!range)return;
  let e=this.closest(p,range+12);if(!e)return;let a=angle(p,e),power=Math.pow(1.64,o.star-1)*(this.has(48)&&parts[k][5]===4?1.35:1),d=parts[k][3]*power*(this.has(20)&&close?1.45:1);
+ if(this.swing<.08){this.swing=.24;this.strike=a;this.weaponKind=k}
+ if(k===0)this.terrain.trigger(this,offset(p,a,min(90,dist(e,p))),false);
  o.cd=parts[k][2];let shoot=(t,opts={})=>{if(this.has(47))for(let j of [-1,1])this.fire(p,t+.081*j,d*.8,k,opts);else this.fire(p,t,d,k,opts)};
  if(k===0){this.fxAt(p,inkFx[0],range,.29,'fan',{x:e.x,y:e.y});for(let j of this.en)if(dist(j,p)<=range+j.r&&cos(a-angle(p,j))>.37)this.hit(j,d*1.25,k);
  for(let i of this.has(7)?[-.29,0,.29]:[0])this.fire(p,a+i,d*.69,k,{t:.53,pierce:2,r:9,v:403})}
@@ -290,6 +331,19 @@ class Run{
  e.blink-=dt;e.guard=(e.guard||0)-dt;e.react=(e.react||0)-dt;e.frost=(e.frost||0)-dt;e.freeze=(e.freeze||0)-dt;e.slow-=dt;e.burn-=dt;e.venom-=dt;
  if(e.burn>0){e.tick=(e.tick||0)-dt;if(e.tick<=0){e.tick=.47;this.hit(e,((e.fire||0)+2.3)*(this.has(2)?2:1));if(!e.hp||e.hp<=0)return}}
  let speed=e.speed*(e.slow>0?.47:1)*(e.freeze>0?.02:1),bad={bad:true};e.act-=dt;
+ // Only recycle ordinary stragglers after sustained separation. Keep HP
+ // and status effects, and never relocate bosses, elites or charges.
+ if(d>1120&&!e.boss&&!e.elite&&e!==this.field?.hunt?.target&&!(e.prep>0||e.charge>0)){
+ e.away=(e.away||0)+dt;
+ if(e.away>1.8){
+ Object.assign(e,this.spawnPoint(655,744),{away:0,act:max(.9,e.act),vx:0,vy:0});
+ return
+ }
+ }else e.away=0;
+ if(d>460&&!(e.freeze>0)&&e.slow<=0){
+ const accel=clamp((d-460)/375,0,1);
+ speed+=max(0,(e.boss||e.elite?max(305,this.speed*1.14):210)-speed)*accel
+ }
  if(e.boss){
  let j=this.foe;
  if(this.t>60)speed*=1.83;
@@ -353,8 +407,8 @@ class Run{
  }
  ring(a,inner,r,n){this.traps.push({x:a.x,y:a.y,r,inner,n,t:1.42,max:1.42})}
  beam(a,phi,r,n,t,len=0){
- let start=len?{x:a.x,y:a.y}:offset(a,phi,-1700),end=offset(a,phi,len||1700);
- this.traps.push({...start,end,phi,r,n,t,max:t,len:len||3400})
+ let span=hyp(W,H),start=len?{x:a.x,y:a.y}:offset(a,phi,-span),end=offset(a,phi,len||span);
+ this.traps.push({...start,end,phi,r,n,t,max:t,len:len||2*span})
  }
  warn(e,a,r,n){this.traps.push({x:a.x,y:a.y,r,n,t:1.12})}
  update(dt,input){
@@ -363,13 +417,15 @@ class Run{
  if(this.sink?.t>0){let z=this.sink;z.t-=dt;if(dist(p,z)<355&&p.dash<=0){let a=angle(p,z),pull=min(84,dist(p,z)*4);p.x+=dt*pull*cos(a);p.y+=dt*pull*sin(a)}}
  if(!this.grade){
  if(!this.cache&&!this.found&&this.t>=8&&this.wave%2===0){
- let a=rand()*tau,pt=offset(p,a,244);this.cache={x:clamp(pt.x,136,W-136),y:clamp(pt.y,128,H-128),t:11};this.notice('金果出现 · 靠近拾取')
+ this.cache={...this.field.fruitPoint(this),t:11};this.notice('金果出现 · 靠近拾取')
  }
  if(this.cache){let z=this.cache;z.t-=dt;
  if(dist(p,z)<47){this.found=true;this.finds++;this.gold+=9;this.shield(15);this.fxAt(z,'#ffeb78',115,.46);this.sound('power');this.notice('金果到手 · +9 金  +15 护盾');this.cache=null}
  else if(z.t<=0){this.found=true;this.cache=null}}
  }
  this.shake=max(0,this.shake-26*dt);
+ this.swing=max(0,this.swing-dt);this.cast=max(0,this.cast-dt);this.evading=max(0,this.evading-dt);
+ if(this.emerge>0)this.emerge=max(0,this.emerge-dt);
  if(this.jt>0){this.jt-=dt;if(this.jt<=0)this.jam=-1}
  for(let k of ['ifr','dash','dcd','scd','rage','hit'])p[k]=max(0,p[k]-dt);
  let norm=hyp(input.x,input.y);p.walk=norm>.06;
@@ -392,7 +448,7 @@ class Run{
  this.warn(null,p,93+min(35,this.wave),15+min(25,this.wave)*.59);
  if(this.wave>=11)this.warn(null,offset(p,Math.atan2(p.dy,p.dx),148),84,18+min(25,this.wave)*.42)
  }}
- this.org.forEach(o=>this.weapon(o,dt));this.spec(dt);
+ this.org.forEach(o=>this.weapon(o,dt));this.spec(dt);this.terrain.update(this,dt);
  for(let a of this.allies){
  a.t-=dt;a.cd-=dt;a.a+=dt*1.72;
  if(!a.still){let loc=offset(p,a.a,64+9*(a.k%4));a.x+=(loc.x-a.x)*dt*6.2;a.y+=(loc.y-a.y)*dt*6.2}
@@ -442,6 +498,8 @@ class Run{
  for(let i=0;i<this.en.length;i++){let e=this.en[i];this.enemy(e,dt);
  if(this.view!=='play')return;
  for(let j=0;j<i;j++){let a=this.en[j],m=e.r+a.r-2,x=e.x-a.x,y=e.y-a.y,l=x*x+y*y;if(l>=m*m)continue;let r=Math.sqrt(l)||1,f=(m-r)/r*.41;if(!e.boss){e.x+=x*f;e.y+=y*f}if(!a.boss){a.x-=x*f;a.y-=y*f}}}
+ // Separation can push a crowded group past the wall after enemy() ran.
+ for(let e of this.en){e.x=clamp(e.x,X-13,W-X+13);e.y=clamp(e.y,Y-17,H-Y+17)}
  for(let o of this.drops){
  o.age+=dt;let d=dist(o,p);
  if(d<137+p.mag+(this.has(41)?140:0)||o.age>6.5||o.magnet){o.magnet=true;let f=min(1,dt*(9+260/(d+15)));o.x+=(p.x-o.x)*f;o.y+=(p.y-o.y)*f;if(d<24){if(!this.rush)this.xp+=o.amt;o.used=true;this.sound('collect')}}
@@ -450,6 +508,7 @@ class Run{
  for(let a of this.fx)a.t-=dt;this.fx=this.fx.filter(o=>o.t>0);
  for(let a of this.texts){a.t-=dt;a.y-=dt*37}this.texts=this.texts.filter(o=>o.t>0);
  if(this.view!=='play')return;
+ this.field.update(this,dt);
  if(this.grade?this.boss.hp<=0:this.timer<=0){this.endWave();return}
  if(!this.rush&&this.xp>=this.need)this.levels()
  }
@@ -520,7 +579,7 @@ class Run{
  let p=this.p,view=this.view;if(!this.opts?.includes(i))return;
  if(view==='gene'){if(this.gen.length>=6){this.pending=i;this.go('replace');return}this.gainGene(i);return}
  if(view==='grow'){if(i===0)p.atk+=.12;if(i===1){p.base+=15;this.heal(20)}if(i===2)p.rate+=.12;if(i===3){p.speed+=14;p.mag+=22}if(i===4){p.arm+=.05;this.shield(10)}if(i===5)p.haste*=.9}
- if(view==='evolve'){this.route=i;this.phase++;this.heal(26);this.fxAt(p,'#ffea65',196,.68);this.sound('win');this.bridge.evolved()}
+ if(view==='evolve'){this.route=i;this.phase++;this.emerge=1.28;this.heal(26);this.fxAt(p,'#ffea65',196,.68);this.sound('win');this.bridge.evolved()}
  if(view==='gate'){this.foes[this.bossId]=i;this.wave++;this.start();return}
  if(view==='boss'){
  if(this.last){this.reward=i;this.bridge.unlock(i)}
@@ -560,7 +619,7 @@ class Run{
  let o=this.bag[j];if(!o||o.sold)return;
  if(this.gold<o.cost){this.notice('金币不足');return}
  if(o.id<15){
- if(this.org.length>=6&&this.mergeIndex(o.id,o.star)<0){this.notice('器官已满，点下方器官出售');return}
+ if(this.org.length>=6&&this.mergeIndex(o.id,o.star)<0){this.notice('器官已满，点已装备的器官出售');return}
  let t={id:o.id,star:o.star,cd:0},idx=this.mergeIndex(t.id,t.star);
  while(idx>=0){this.org.splice(idx,1);t.star++;idx=this.mergeIndex(t.id,t.star)}
  this.org.push(t);this.notice(parts[t.id][0]+(t.star>o.star?' 合成 '+t.star+' 星':' 已装配'))

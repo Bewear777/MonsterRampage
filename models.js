@@ -87,9 +87,9 @@ function dragonHead(p,c,v,l){
  for(let i=0;i<3;i++)sweep(h,i?0xf64216:0xff9a22,[[0,.55,-i*.22+.22,.187],[0,.828-i*.035,-i*.24+.175,.144],[0,1.032-i*.078,-i*.24-.076,.006]]);
  return h
 }
-function build(id,v=-1,l=0,org=[],detail=false){
+function build(id,v=-1,l=0,org=[],detail=false,run=null){
  high=detail;let p=new T.Group(),c=skins[id],d=0x6a2840;
- if(id>=14&&id<=18)return critter(p,id,v,l,org);
+ if(id>=14&&id<=18)return critter(p,id,v,l,org,run);
  if(id>=19)return king(p,id);
  if(id>4)return mob(id,p);
  if(l>=2)c=[[0xff4821,0xa33732,0xd9475b],[0xffefb8,0xe788fb,0xffb97e],[0x388cca,0xd48c28,0x6967b9],[0xf17cdf,0x959bff,0x55cbed],[0x36b6fb,0xd8bc50,0x3ec78c]][id][v];
@@ -172,7 +172,7 @@ function build(id,v=-1,l=0,org=[],detail=false){
  if(v===1){cr.scale.setScalar(1+.19*l);each(s=>wing(b,s,gold,0xab591b,.722+.12*l))}
  if(v===2)each(s=>{for(let i=0;i<l;i++){let g=obj(h,s*(1.12-.13*i),.164+.38*i,.22);oval(g,c,0,0,0,.356);each(j=>oval(g,dark,j*.122,0,.327,.039,.077,.039));smile(g,-.081,.343,.193,0)}})
  }
- org.forEach(({id:k,star},i)=>mount(b,k,i,star));
+ equip(b,id,org,run);
  return p
 }
 function cannon(p,x,y,z,a=1){
@@ -180,18 +180,178 @@ function cannon(p,x,y,z,a=1){
  cone(g,coal,0,0,0,.259,.75,0,0,.85);cone(g,0x596884,0,.284,0,.284,.221,0,0,1);
  tor(g,gold,0,.381,0,.238,.052,Pi/2);oval(g,0x171731,0,.41,0,.185,.021,.185);oval(g,teal,0,.424,0,.101,.017,.101)
 }
-function mount(p,k,i,star=1){
- let s=i%2?1:-1,u=Math.floor(i/2),x=[.92,.96,.96][u],y=[1.49,.57,2][u];
- let g=obj(p,x*s,y,[.02,.37,-.3][u],0,s*.14,-.27*s);g.scale.setScalar(.78+star*.16);
- if(k===0)flame(g,.12*s,.05,0,.91);
- if(k===1||k===12){oval(g,cream,0,0,0,.225);oval(g,k===1?0xbc58de:0xf64345,0,.167,0,.346,.225,.344);oval(g,cream,.105,.254,.245,.052)}
- if(k===2||k===13)cannon(g,s*.154,.05,0);
- if(k===3||k===11){oval(g,k===11?0x7aff8d:0xcb9eff,0,.123,0,.298,.352,.255);each(j=>oval(g,dark,j*.093,.132,.231,.047,.085,.025))}
- if(k===4||k===8){oval(g,k===4?teal:0x5bddff,0,0,0,.268);tor(g,bone,0,0,0,.318,.04,1.257);if(k===8)gem(g,0x83eeee,0,.223,0,.144,.471,.152)}
- if(k===5||k===6||k===9){for(let j=-1;j<2;j++)cone(g,k===9?gold:cream,j*.124,.114,.141,.097,.402,-j*.224,.413);oval(g,k===5?rose:coal,0,-.013,0,.276,.164,.18)}
- if(k===7){sweep(g,gold,[[0,0,0,.082],[s*.337,.366,0,.061],[s*.249,.712,0,.034]]);oval(g,0x88faff,s*.249,.729,0,.135)}
- if(k===10){tor(g,0x48ead6,0,.118,0,.28,.064);gem(g,cream,0,.125,0,.243,.316,.145)}
- if(k===14){oval(g,coal,0,0,0,.32);tor(g,gold,0,0,0,.339,.038,1.18);gem(g,0xff44ba,0,0,.307,.146,.204,.163)}
+// Each socket has a distinct anchor. Parts bake into the existing body batch,
+// never a draw call per ornament. Spark count and rim colour show star level.
+function mount(p,k,i,level=1){
+ const s=i%2?1:-1,row=i>>1;
+ const [x,y,z]=[[1.48,1.48,.88],[1.14,.43,.91],[1.35,2.57,.52]][row];
+ const g=obj(p,s*x,y,z,-.35,-s*.13,-s*(row===2?.12:.045));
+ g.name='organ:'+i+':'+k+':'+level;
+ const rim=[0,0xffac5b,0x82e6ff,0xffd12f,0xeb87ff][level],a=.87+.064*level;
+ g.scale.set(s*a,a,a);
+ // Curved harness to the shoulder, wrist or ear.
+ sweep(g,coal,[[-.973,row===2?-.55:row?0:-.32,-.66,.079],[-.461,row===2?-.18:-.124,-.325,.082],[0,-.111,-.18,.124]]);
+ oval(g,rim,-.298,-.122,-.207,.102);
+ switch(k){
+ case 0: // Fire bellows
+  oval(g,coal,0,-.14,0,.285,.18,.238);
+  tor(g,gold,0,-.096,0,.245,.042,1.53);
+  flame(g,.014,-.022,0,.846);break;
+ case 1: // Spore parasol
+  oval(g,cream,0,-.13,0,.175,.203,.166);
+  oval(g,0xffc7fa,0,.042,0,.392,.098,.287);
+  oval(g,0x9c3cf0,0,.13,0,.401,.241,.296);
+  for(let n=-1;n<=1;n++)oval(g,bone,.22*n,.233-.098*Math.abs(n),.252-.043*Math.abs(n),.068,.058,.032);
+  break;
+ case 2: { // Heavy brass muzzle
+  const tube=obj(g,.072,.054,.03,.975,0,-.538);
+  cone(tube,0x42466b,0,0,0,.282,.672,0,0,.85);
+  tor(tube,0x7d8aa4,0,.148,0,.262,.044,Pi/2);
+  tor(tube,gold,0,.326,0,.254,.067,Pi/2);
+  oval(tube,ink,0,.336,0,.197,.025,.197);
+  oval(tube,0x50faff,0,.35,0,.121,.023,.121);break
+ }
+ case 3: // Spirit hatchling
+  sweep(g,0xb284ed,[[-.262,-.20,0,.01],[.05,-.156,0,.201],[0,.09,0,.228]]);
+  oval(g,0xc1a3ff,0,.143,0,.307,.264,.228);
+  each(u=>{oval(g,ink,u*.115,.14,.212,.048,.077,.022);oval(g,bone,u*.206,-.02,.04,.189,.078,.073,.48*u)});
+  gem(g,0xfffbba,0,.344,.165,.058,.098,.043);break;
+ case 4: // Elastic slime droplet
+  oval(g,0x24d39c,0,-.043,0,.321,.281,.284);
+  sweep(g,0x24d39c,[[0,.03,0,.258],[.06,.22,0,.142],[.21,.437,0,.004]]);
+  tor(g,0xa9fff4,0,-.108,0,.322,.036,1.13,.14,.213);
+  oval(g,bone,-.12,.071,.213,.063,.078,.051);
+  oval(g,teal,.318,.24,0,.078);break;
+ case 5: // Paired fangs
+  oval(g,0xc63554,0,.162,0,.36,.19,.176);
+  each(u=>sweep(g,bone,[[.207*u,.139,.118,.116],[.201*u,-.095,.148,.086],[.105*u,-.269,.196,.004]]));
+  gem(g,0xffbe38,0,.19,.184,.078,.106,.062);break;
+ case 6: // Swept claws
+  oval(g,0x364365,-.076,-.084,0,.322,.224,.183,.22);
+  for(let n=-1;n<=1;n++){
+   let x=n*.195;
+   sweep(g,bone,[[x-.077,-.047,.063,.086],[x+.013,.214-.055*n,.102,.069],[x+.196,.409-.07*n,.17,.002]]);
+   oval(g,0xff9348,x-.093,-.061,.158,.073,.056,.055)
+  }break;
+ case 7: // Electric feelers
+  oval(g,coal,0,-.17,0,.226,.139,.145);
+  each(u=>{let y=u===1?.4:.213;
+   sweep(g,gold,[[.05*u,-.185,0,.07],[.242*u,.047,0,.048],[.197*u,y,0,.031]]);
+   oval(g,0x29edff,.197*u,y,0,.144);oval(g,bone,.153*u,y+.054,.107,.041)});break;
+ case 8: // Crystal fan
+  for(let n=-1;n<=1;n++)gem(g,n?0x4bbcff:0xb6fcff,n*.192,n?.013:.131,.046,n?.127:.162,n?.302:.414,.152,-.601*n);
+  oval(g,0x2075bb,0,-.163,0,.312,.127,.215);tor(g,bone,0,-.128,0,.269,.038,1.37);break;
+ case 9: // Dorsal horn
+  oval(g,coal,-.046,-.158,0,.31,.154,.197);
+  sweep(g,0xffc235,[[-.063,-.131,0,.221],[.135,.038,0,.163],[.223,.277,0,.09],[.145,.492,0,.003]]);
+  cone(g,bone,-.197,.06,0,.106,.379,.261);tor(g,0xe06d23,.117,.045,0,.163,.044,1.58,0,-.52);break;
+ case 10: // Curled tail with forked fluke
+  sweep(g,0x147ccb,[[-.31,-.011,0,.139],[-.021,-.15,0,.148],[.174,-.046,0,.088],[.156,.128,0,.073]]);
+  each(u=>{oval(g,0x29dcca,.166+u*.124,.215,0,.114,.261,.079,-u*.773);oval(g,0xbfffea,.166+u*.119,.228,.057,.044,.192,.032,-u*.773)});
+  tor(g,gold,.155,.058,0,.1,.041,1.6);break;
+ case 11: // Wild hatchling
+  each(u=>cone(g,0x3e9152,.178*u,.226,0,.114,.359,-u*.35));
+  oval(g,0x8bef62,0,.045,0,.283,.284,.232);
+  each(u=>oval(g,coal,.109*u,.067,.219,.044,.073,.025));
+  oval(g,cream,0,-.156,.014,.305,.154,.252);
+  for(let n=-1;n<=1;n++)cone(g,bone,n*.184,-.052,.209,.09,.16,-n*.3);break;
+ case 12: // Bomb fungus
+  oval(g,coal,0,-.089,0,.255,.229,.221);
+  oval(g,0xfc3747,0,.085,0,.355,.193,.276);
+  each(u=>oval(g,0xffec94,.138*u,.133,.244,.069));
+  sweep(g,coal,[[.041,.239,0,.044],[.1,.37,0,.04],[.236,.368,0,.033]]);
+  star(g,0xffc226,.236,.368,.06,.139);break;
+ case 13: // Mechanical nest, twin turret
+  oval(g,0x34799b,0,-.09,0,.341,.216,.217);
+  each(u=>{let t=obj(g,.173*u,.139,.061,.9,0,-u*.13);
+   cone(t,coal,0,0,0,.124,.508,0,0,.97);
+   tor(t,0x91f1ff,0,.233,0,.113,.034,1.57)});
+  cube(g,gold,0,-.08,.213,.29,.084,.031);
+  cone(g,0xff8624,0,.24,-.1,.062,.28);oval(g,0xff4739,0,.4,-.1,.066);break;
+ case 14: // Gravity lens
+  oval(g,0x392859,0,.038,0,.303);
+  tor(g,0xffbb33,0,.038,0,.371,.038,1.318,0,.45);
+  tor(g,0xc083ff,0,.038,0,.379,.024,1.33,0,-.658);
+  gem(g,0xff4bdf,0,.038,.305,.127,.187,.063);break
+ }
+ oval(g,ink,0,-.30,.235,.074*level+.052,.088,.045);
+ for(let j=0;j<level;j++)gem(g,rim,.14*(j-(level-1)/2),-.30,.283,.067,.076,.044);
+ return g
+}
+// Ignore HP, gold, cooldowns and other per-frame changes. Old save fields
+// contain everything needed to reconstruct the complete outfit.
+function signature(g){
+ let p=g.p,key=[g.who,g.route,g.phase,g.mod,g.pet,g.petLv,g.level,p.base,p.atk,p.rate,p.arm,p.haste,p.speed].join('/');
+ for(const o of g.org)key+=':'+o.id+'-'+o.star;
+ return key+'|'+g.gen.join(',')+'|'+g.grafts.join(',')
+}
+function equip(b,id,org,g){
+ org.forEach(({id:k,star},i)=>mount(b,k,i,star));
+ if(!g)return;
+ const p=g.p,belt=id===4?.398:.733,front=id===4?1.113:.903;
+ // Choker. Hue denotes the family, metal the rarity and cut the gene.
+ const n=g.gen.length;
+ if(n)oval(b,coal,0,belt,front-.071,.133*n,.102,.11);
+ g.gen.forEach((v,i)=>{
+  let c=[0xff6329,0xc283ff,0xfd385a,0x24e797,0x4abcfd,0xffcb22][fam(v)];
+  let x=(i-(n-1)/2)*.24;
+  let m=obj(b,x,belt+.162*x*x,front-.15*x*x,-.29,x*.417);
+  m.name='gene:'+v;
+  oval(m,[0xe0f3ff,gold,0xf092ff][rar(v)],0,0,0,.135,.137,.075);
+  if(v>=60){star(m,c,0,0,.07,.111);return}
+  switch(v%10%4){
+   case 0:gem(m,c,0,0,.078,.099,.151,.078);break;
+   case 1:oval(m,c,0,0,.078,.094);break;
+   case 2:cube(m,c,0,0,.075,.137,.137,.111,.784);break;
+   case 3:cone(m,c,0,0,.087,.104,.206,Pi)
+  }
+ });
+ // Permanent upgrades set coloured scales on the breastplate.
+ const base=beasts[g.who];
+ const upgrades=[p.atk*10,(p.base-base[7]-3*(g.level-1))/13,p.rate*10,(p.speed-base[8])/14,p.arm*20,10*(1-p.haste)];
+ upgrades.forEach((rank,i)=>{
+  if(rank<=0)return;
+  let x=(i-2.5)*.16,y=belt-.215+x*x*.48;
+  let c=[0xff6935,0xf53385,0xffc248,0x64ffb9,0x699eff,0xd990ff][i];
+  let m=obj(b,x,y,front-.177*x*x,-.27,.44*x,.6*x);m.name='scale:'+i;
+  let h=.092+.027*Math.log2(1+rank);
+  gem(m,coal,0,0,0,.115,h+.038,.075);
+  gem(m,c,0,0,.046,.09,h,.078);
+  if(rank>=1.4)gem(m,rank>=3?gold:bone,0,.02,.113,.048,.062,.032)
+ });
+ // Crescent of boss transplants, companion and anomaly above the ears.
+ const crests=g.grafts.slice();
+ if(g.pet>=0)crests.push(24+g.pet);
+ if(g.mod>=0)crests.push(34+g.mod);
+ if(!crests.length)return;
+ const tones=[0x4dffba,0xae6bf5,0xff7f39,0xda50fb,0xffbc22,0x7ae4ff,0xfd4f36,0x5029a7];
+ const len=crests.length,step=Math.min(.383,2.19/Math.max(1,len-1));
+ function arc(x){return [x,3.349-.197*x*x,.49-.127*x*x]}
+ if(len>1){let edge=(len-1)*step/2;sweep(b,gold,[-edge,0,edge].map(x=>[...arc(x),.029]))}
+ crests.forEach((v,i)=>{
+  const x=(i-(len-1)/2)*step,crest=obj(b,...arc(x),-.394,0,-.418*x);
+  crest.name='crest:'+v;
+  crest.scale.setScalar(Math.min(1,step/.359));
+  if(v>=34){
+   const c=[0xff6026,0xffc728,0x45ffbe,0xff4d50,0x9c4afb,0x23ed8e][g.mod];
+   tor(crest,coal,0,0,0,.139,.043);star(crest,c,0,0,.061,.17);return
+  }
+  if(v>=24){
+   const c=beasts[v-24][10];
+   oval(crest,c,0,0,0,.147,.117,.091);
+   each(s=>cone(crest,c,.092*s,.103,0,.058,.137,-s*.302));
+   for(let j=0;j<g.petLv;j++)oval(crest,ink,(j-(g.petLv-1)/2)*.071,.016,.096,.026,.042,.027);
+   return
+  }
+  const c=tones[Math.floor(v/3)];
+  if(v%3===0){
+   sweep(crest,c,[[-.073,-.147,0,.014],[.044,-.056,0,.094],[.04,.074,0,.121],[.005,.161,0,.101]]);
+   tor(crest,gold,.024,.095,0,.119,.024,1.58)
+  }else if(v%3===1){
+   face(crest,gold,[[-.151,.126],[0,.163],[.151,.126],[.125,-.069],[0,-.187],[-.125,-.069]]);
+   gem(crest,c,0,.01,.091,.124,.147,.054)
+  }else{tor(crest,bone,0,0,0,.141,.029);oval(crest,c,0,0,.028,.107)}
+ })
 }
 function mob(id,p){
  let c=skins[id],boss=id>=10;oval(p,c,0,.898,0,.942,.863,.833);
@@ -217,7 +377,7 @@ function star(p,c,x,y,z,a){
  let h=obj(p,x,y,z);h.scale.setScalar(a);
  face(h,c,Array.from({length:10},(_,i)=>[Math.sin(i*Pi/5)*(i%2?.47:1),Math.cos(i*Pi/5)*(i%2?.47:1)]),.21);
 }
-function critter(p,id,v,l,org){
+function critter(p,id,v,l,org,run){
  let k=id-14,b=obj(p),frost=0xb3eafa,mint=0x41d399,amber=0xffc23b,navy=0x423268,pink=0xff719e,milk=0xfffbea;
  b.name='body';
  let c=[0xf2faff,amber,0xfff5cf,0x419aff,0x9b75ea][k],a=[0x49d3ee,0xff7d26,0x37ba87,0x2465cd,0x563eab][k],z=[0xc2efff,0xffec7f,coal,0x4188ed,0x9b75ea][k];
@@ -325,7 +485,7 @@ function critter(p,id,v,l,org){
  if(l>=2){gem(h,gold,0,.445,.707,.159,.246,.114);gem(h,tone,0,.445,.772,.107,.166,.083)}
  if(l===3){let crown=obj(b,0,2.978,-.026);tor(crown,gold,0,-.162,0,.353,.032,1.54);star(crown,gold,0,-.107,.344,.19)}
  }
- org.forEach(({id:k,star},i)=>mount(b,k,i,star));return p
+ equip(b,id,org,run);return p
 }
 function king(p,id){
  let k=id-19,small=k>=4,frost=0xa4f5ff,shade=0x28264f,c=[0xffad1e,0x42bce8,0xf14632,0x532876,0xe6a318,0x78bef7,0xe57436,0x59428b][k];
@@ -374,6 +534,75 @@ function king(p,id){
  return p
 }
 
-return {build,mount}
+// Menus need only a still. Cache a depth-tested projection of these same
+// meshes per outfit. Works offline without a second WebGL context. In 2D
+// battle, cache only the ornaments and composite them over the original art.
+const portraitWidth=5.34,portraitTop=3.74;
+let portrait,layer;
+function bake(g,key,gearOnly){
+ const canvas=document.createElement('canvas'),width=canvas.width=gearOnly?216:360,height=canvas.height=width*5/6;
+ const ctx=canvas.getContext('2d'),image=ctx.createImageData(width,height),pixels=image.data;
+ const depth=new Float32Array(width*height).fill(-Infinity),s=width/portraitWidth;
+ const id=beastId(g.who),model=gearOnly?new T.Group():build(id,g.route,g.phase,g.org,false,g);
+ if(gearOnly){high=false;equip(model,id,g.org,g)}
+ model.rotation.x=.248;model.updateMatrixWorld(true);
+ const normal=new T.Matrix3(),v=new T.Vector3(),light=new T.Vector3(-.5,.76,.44).normalize();
+ let verts=new Float32Array(0);
+ model.traverse(o=>{
+  if(!o.isMesh)return;
+  const geo=o.geometry,c=o.material.color,idx=geo.index?.array,{position,normal:ns}=geo.attributes;
+  normal.getNormalMatrix(o.matrixWorld);
+  const count=position.count;
+  if(verts.length<count*6)verts=new Float32Array(count*6);
+  for(let i=0;i<count;i++){
+   let k=i*6;
+   v.fromBufferAttribute(position,i).applyMatrix4(o.matrixWorld);
+   verts[k]=width/2+v.x*s;verts[k+1]=(portraitTop-v.y)*s;verts[k+2]=v.z;
+   v.fromBufferAttribute(ns,i).applyMatrix3(normal).normalize();
+   let d=v.dot(light),lum=.358+.793*Math.min(1,Math.max(0,(d+.424)/1.293));
+   let gleam=.01+.29*Math.pow(Math.max(0,v.z*.79+v.y*.52-v.x*.322),32);
+   verts[k+3]=255*Math.sqrt(c.r*lum+gleam);
+   verts[k+4]=255*Math.sqrt(c.g*lum*.938+gleam);
+   verts[k+5]=255*Math.sqrt(c.b*(lum*.87+.089)+gleam);
+  }
+  for(let j=0,n=idx?idx.length:count;j<n;j+=3){
+   const a=(idx?idx[j]:j)*6,b=(idx?idx[j+1]:j+1)*6,c=(idx?idx[j+2]:j+2)*6;
+   const ax=verts[a],ay=verts[a+1],bx=verts[b],by=verts[b+1],cx=verts[c],cy=verts[c+1];
+   const det=(bx-ax)*(cy-ay)-(cx-ax)*(by-ay);
+   if(Math.abs(det)<.001)continue;
+   const x0=Math.max(0,Math.ceil(Math.min(ax,bx,cx))),x1=Math.min(width-1,Math.floor(Math.max(ax,bx,cx)));
+   const y0=Math.max(0,Math.ceil(Math.min(ay,by,cy))),y1=Math.min(height-1,Math.floor(Math.max(ay,by,cy)));
+   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+    let u=((x-ax)*(cy-ay)-(cx-ax)*(y-ay))/det;if(u<0)continue;
+    let v=((bx-ax)*(y-ay)-(x-ax)*(by-ay))/det,w=1-u-v;if(v<0||w<0)continue;
+    let pt=y*width+x,z=w*verts[a+2]+u*verts[b+2]+v*verts[c+2];
+    if(z<=depth[pt])continue;
+    depth[pt]=z;
+    for(let i=0;i<3;i++)pixels[pt*4+i]=w*verts[a+3+i]+u*verts[b+3+i]+v*verts[c+3+i];
+    pixels[pt*4+3]=255
+   }
+  }
+ });
+ ctx.putImageData(image,0,0);
+ return {canvas,key}
+}
+function preview(canvas,g){
+ if(!canvas)return;
+ let key=signature(g);
+ if(portrait?.key!==key)portrait=bake(g,key,false);
+ const ctx=canvas.getContext('2d');
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+ ctx.drawImage(portrait.canvas,0,0,canvas.width,canvas.height)
+}
+function overlay(ctx,g,r,bob,j){
+ const key=signature(g);
+ if(layer?.key!==key)layer=bake(g,key,true);
+ let s=.789*r,w=portraitWidth*s;
+ ctx.save();ctx.translate(g.p.x,g.p.y-bob);ctx.rotate(j*.044);ctx.scale(g.p.dx<-.1?-1:1,1);
+ ctx.drawImage(layer.canvas,-w/2,-portraitTop*s-r*.1,w,w*5/6);
+ ctx.restore()
+}
+
+return {build,mount,signature,preview,overlay}
 })();
 if(typeof module!=='undefined')module.exports=Models;

@@ -42,8 +42,21 @@ function sound(k='tap'){
  let a=audioCtx.createBufferSource(),g=audioCtx.createGain(),now=audioCtx.currentTime;
  a.buffer=sfx;a.playbackRate.value=rate;a.connect(g);g.connect(audioCtx.destination);g.gain.setValueAtTime(gain,now);g.gain.exponentialRampToValueAtTime(.0001,now+len/rate);a.start(0,start,len)
 }
+const outfitCanvas='<canvas class="outfit" width="360" height="300" aria-label="装备外观"></canvas>';
+const outfit=()=>'<button class="look" aria-label="放大装备外观" data-do="outfit">'+outfitCanvas+'<span aria-hidden="true">＋</span></button>';
 function sheet(title,sub,body,foot='',cls='',close='',head=''){
- el('home').inert=true;el('battle').inert=true;el('modal').hidden=false;html('modal','<div class="paper sheet '+cls+'">'+(close?round(close,'close','关闭'):'')+'<h2>'+title+'</h2>'+(sub?'<div class="sub">'+sub+'</div>':'')+head+'<div class="scroll">'+body+'</div>'+foot+'</div>')
+ el('home').inert=true;el('battle').inert=true;el('modal').hidden=false;
+ let heading='<div class="heading"><h2>'+title+'</h2>'+(sub?'<div class="sub">'+sub+'</div>':'')+'</div>';
+ // Show current attachments as soon as each reward is accepted.
+ if(game&&['evolve','gene','grow','legacy','boss','road','pet','gate','anomaly','replace'].includes(activeModal))
+   heading='<div class="lootHead">'+outfit()+heading+'</div>';
+ html('modal','<div class="paper sheet '+cls+'">'+(close?round(close,'close','关闭'):'')+heading+head+'<div class="scroll">'+body+'</div>'+foot+'</div>');
+ let canvas=el('modal').querySelector('.outfit');
+ if(canvas&&game)Models.preview(canvas,game)
+}
+function inspectOutfit(g){
+ activeModal='outfit';
+ sheet(g.name,'已装备 '+g.org.length+' / 6　·　基因 '+g.gen.length+' / 6',outfitCanvas+slots(g,false),actions(btn('close','返回','btn jade')),'outfitDetail','close')
 }
 function hideSheet(){el('home').inert=false;el('battle').inert=false;el('modal').hidden=true;html('modal','');activeModal=''}
 function lineIcon(g,title,desc){return '<div class="read">'+g+'<div><b>'+title+'</b><p>'+desc+'</p></div></div>'}
@@ -86,7 +99,10 @@ function guide(idx=0){
  activeModal='book';tabIndex=idx;let tabs=['玩法','器官','基因','联动','首领','收藏'],intro=['最佳波次 '+profile.best+' / 20　·　通关 '+profile.wins+' 次','同名同星自动合成，最多 6 槽、4 星。','已发现 '+profile.book.length+' / '+genes.length+'　·　同系 2、4、6 张激活共鸣','搭配器官和基因，解锁特殊组合。','击败首领 '+profile.hunted.length+' / 8　·　战斗超过 60 秒首领狂暴。','已进化 '+profile.ev.length+' / 30　·　已通关 '+profile.marks.length+' / 10 只怪兽'];
  let header='<div class="tabs">'+tabs.map((s,i)=>btn('book:'+i,s,idx===i?'on':'')).join('')+'</div>',body='';
  if(!idx)body=[
- ['paw','活过 20 波','拖动屏幕移动，靠近敌人就会自动攻击。电脑用 WASD 或方向键移动，空格冲刺，E 或 J 释放专属技，Esc 暂停。'],
+ ['paw','怪兽大暴走 2.1 · 横屏出发','左半屏拖动摇杆移动，右手点冲刺或专属技，靠近敌人自动攻击。转回竖屏会暂停战斗。电脑用 WASD 或方向键移动，空格或 Shift 冲刺，E 或 J 释放专属技，Esc 或 P 暂停。'],
+ ['star','野外奇遇','靠近宝箱、糖心、金币和星火即可拾取。星火让伤害提高 24%，持续 8 秒。站在泉眼、孵化巢或挑战旗旁，松开摇杆等待蓄力。限时击败标记精英可得赏金。'],
+ ['fire','借助地形','用火焰点燃草丛，灼烧 3 秒。用雷电让水洼导电 2 秒。两种效果都只伤敌人，冷却 5 秒。'],
+ ['gear','装备外观','器官会随槽位和星级改变外观。基因和移植也会留下印记。在商店、暂停或选择奖励时，点怪兽放大查看。'],
  ['claw','首领连战 · 最佳 '+profile.raidBest+' / 8　通关 '+profile.raidWins+' 次','5 级出发，自带三件双星器官。每章的两只首领会随机决定出场顺序。打完第 2、4 战进化，第 2、4、6 战获得虹彩基因。'+(profile.rushRecord?'最快连战用时 '+time(profile.rushRecord)+'。':'' )],
  ['burst','无尽模式 · 最高通过 '+max(...profile.loopBest)+' 波','从第 1 波开始，也可在冒险通关后带着原构筑继续。每 5 波选一名首领。通过第 20 波后，每章选择一个持续 5 波的异变，打败强化首领取得永久成长。<br>'+diffs.map((d,i)=>d+' '+profile.loopBest[i]+' 波').join('　')],
  ['star','金果争夺','冒险和无尽模式的偶数普通波会出现一颗金果。在 11 秒内靠近它，立得 9 金和 15 护盾。'],
@@ -103,7 +119,7 @@ function guide(idx=0){
  if(idx===5)body=beasts.map((b,i)=>'<h3>'+b[0]+' '+chip(profile.marks.includes(i)?'已通关':'未通关',profile.marks.includes(i)?'green':'')+'</h3><div class="collection">'+b[11].map((v,j)=>'<div class="'+(profile.ev.includes(i*3+j)?'got':'')+'">'+heroPic(i,j)+'<b>'+v[0]+'</b><small>'+(profile.ev.includes(i*3+j)?'已发现':'未进化')+'</small></div>').join('')+'</div>').join('');
  sheet('冒险图鉴',intro[idx],list(body),'','','close',header)
 }
-const bridge={sound,note:s=>note(s,true),get trail(){return profile.trail},
+const bridge={sound,note:s=>note(s,game?.view==='play'),get trail(){return profile.trail},
  view:display,save:shop=>{profile[saveKey(game.mode)]=JSON.parse(JSON.stringify(game.checkpoint(shop)));save()},
  discover:i=>{if(!profile.book.includes(i))profile.book.push(i);save()},
  evolved:()=>{let k=game.cfg;if(!profile.ev.includes(k))profile.ev.push(k);save()},
@@ -132,7 +148,7 @@ function slots(g,shop){
  let p=parts[o.id],s=organBadge(o.id)+'<b>'+p[0]+'</b>'+star(o.star);return shop?btn('sell:'+i,s,'slot full'):'<div class="slot full">'+s+'</div>'}).join('')+'</div>'
 }
 function buildInfo(g){
- let p=g.p;return '<div class="infoRow"><span>生命 '+Math.ceil(p.hp)+' / '+g.maxhp+'</span><span>伤害 ×'+g.damage().toFixed(2)+'</span><span>攻速 ×'+g.rate().toFixed(2)+'</span><span>护盾 '+Math.ceil(p.shield)+'</span><span>金币 '+g.gold+'</span></div>'+slots(g,false)+
+ let p=g.p;return '<div class="fitting">'+outfit()+'<div><div class="infoRow"><span>生命 '+Math.ceil(p.hp)+' / '+g.maxhp+'</span><span>伤害 ×'+g.damage().toFixed(2)+'</span><span>攻速 ×'+g.rate().toFixed(2)+'</span><span>护盾 '+Math.ceil(p.shield)+'</span><span>金币 '+g.gold+'</span></div>'+slots(g,false)+'</div></div>'+
  '<div class="infoRow">'+families.map((s,i)=>g.family(i)?'<span style="color:'+colors[i]+'">'+s+' × '+g.family(i)+'</span>':'').join('')+'</div>'+
  list((g.endless?lineIcon(badge('burst','#8a59c2'),g.mod<0?'无尽模式 · '+diffs[g.diff]:'异变 · '+anomalies[g.mod][0],(g.mod>=0?anomalies[g.mod][1]+'<br>':'')+'本局通过 '+g.cleared+' 波　·　最高通过 '+profile.loopBest[g.diff]+' 波'):'')+(g.route>=0?lineIcon(heroPic(g.who,g.route),g.name+' · '+['','初生','成长','终极'][g.phase],beasts[g.who][11][g.route][1]):'')+
  (g.pet>=0?lineIcon(heroPic(g.pet),'伙伴 · '+mates[g.pet][0]+' '+star(g.petLv),mates[g.pet][1]):'')+
@@ -145,7 +161,10 @@ function shop(g){
  let a=o.id<15?parts[o.id]:extra[o.id-15],k=o.id<15?a[4]:a[2],merge=!o.sold&&g.mergeIndex(o.id,o.star)>=0;
  return tile('buy:'+j,o.id<15?organBadge(o.id):badge(k,colors[3]),a[0]+(o.id<15?star(o.star):''),merge?'可合成 '+(o.star+1)+' 星':a[1],o.sold?chip('售罄'):coin(o.cost),'',o.sold)
  }).join('');
- sheet('松果商店',g.head+' 完成　·　收入 +'+g.pays+' 金',(g.endless&&g.mod>=0?'<div class="modDesc"><b>'+anomalies[g.mod][0]+'</b> · '+anomalies[g.mod][1]+'</div>':'')+'<div class="line"><b>'+coin(g.gold)+'　生命 '+Math.ceil(g.p.hp)+' / '+g.maxhp+'</b>'+btn('roll',ico('refresh')+' 换一批 '+coin(g.fee),'btn alt',g.gold<g.fee)+'</div><div class="cards store">'+cards+'</div><h3>已装备 '+g.org.length+' / 6　<small>同星自动合成 · 点选可出售</small></h3>'+slots(g,true),actions(btn('status','查看构筑','btn alt'),btn('next',(g.rush?'迎战'+bossNames[g.order[g.round+1]]:(g.wave+1)%5===0?'选择首领':'进入第 '+(g.wave+1)+' 波'),'primary')),'wide')
+ let wallet='<div class="line"><b>'+coin(g.gold)+'　生命 '+Math.ceil(g.p.hp)+' / '+g.maxhp+'</b>'+btn('roll',ico('refresh')+' 换一批 '+coin(g.fee),'btn alt',g.gold<g.fee)+'</div>';
+ let equipped='<div class="fitting">'+outfit()+'<div>'+wallet+'<h3>已装备 '+g.org.length+' / 6　<small>同星自动合成 · 点选可出售</small></h3>'+slots(g,true)+'</div></div>';
+ let mod=g.endless&&g.mod>=0?'<div class="modDesc"><b>'+anomalies[g.mod][0]+'</b> · '+anomalies[g.mod][1]+'</div>':'';
+ sheet('松果商店',g.head+' 完成　·　收入 +'+g.pays+' 金',equipped+'<div class="cards store">'+cards+'</div>'+mod,actions(btn('status','查看构筑','btn alt'),btn('next',(g.rush?'迎战'+bossNames[g.order[g.round+1]]:(g.wave+1)%5===0?'选择首领':'进入第 '+(g.wave+1)+' 波'),'primary')),'wide shop')
 }
 function display(v){
  let g=game;cancelAnimationFrame(anim);resetInput();hideSheet();activeModal=v;seq++;lastView=v;

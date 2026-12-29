@@ -14,7 +14,7 @@ function hud(){
  if(el('coinsNow'))el('coinsNow').textContent=g.gold;
  el('timer').textContent=g.timer<0?'狂暴':time(Math.ceil(g.timer));
  if(g.boss){pct('bossHp',g.boss.hp/g.boss.max);el('bossName').textContent=bossNames[g.foe]+'  '+max(0,Math.ceil(g.boss.hp/g.boss.max*100))+'%'}
- for(let [k,d] of [['sc',p.scd],['dc',p.dcd]]){let o=el(k);o.hidden=d<=0;if(d>0)o.innerText=d.toFixed(1)}
+ for(let [k,d] of [['sc',p.scd],['dc',p.dcd]]){let o=el(k);o.hidden=d<=0;if(d>0)o.textContent=d.toFixed(1)}
 }
 let hudTime=0;
 function moveVec(){
@@ -27,15 +27,34 @@ function loop(t){
  let v=moveVec();while(delta>.000001&&g.view==='play'){let dt=min(1/50,delta);g.update(dt,v);delta-=dt}
  if(g.view!=='play')return;paint.render(g);if(t-hudTime>52){hudTime=t;hud()}anim=requestAnimationFrame(loop)
 }
-function resetInput(){sticky={};joy={x:0,y:0,id:null};let node=el('stick');node.style.display='';node.style.left='';node.style.top='';node.firstElementChild.style.transform=''}
-function doJoy(e){let x=e.clientX-joy.ox,y=e.clientY-joy.oy;let d=hyp(x,y),r=el('stick').clientWidth*.38;let f=max(d,r);
- joy.x=x/f;joy.y=y/f;el('stick').firstElementChild.style.transform='translate('+joy.x*r+'px,'+joy.y*r+'px)'}
+function resetStick(){
+ const node=el('stick'),id=joy.id,battle=el('battle');
+ joy={x:0,y:0,id:null};
+ if(id!==null&&battle.hasPointerCapture(id))battle.releasePointerCapture(id);
+ node.removeAttribute('style');node.firstElementChild.style.transform=''
+}
+function resetInput(){sticky={};resetStick()}
+function doJoy(e){
+ let x=e.clientX-joy.ox,y=e.clientY-joy.oy,d=hyp(x,y),r=joy.range;
+ // Ignore thumb jitter while standing on a map interaction.
+ let f=d<r*.15?0:1/max(d,r);
+ joy.x=x*f;joy.y=y*f;
+ el('stick').firstElementChild.style.transform='translate('+joy.x*r+'px,'+joy.y*r+'px)'
+}
 function startJoystick(e){
- if(game?.view!=='play'||e.target.closest('button')||joy.id!==null)return;
- if(e.pointerType==='touch'||e.pointerType==='pen')document.body.classList.add('touch');
- let node=el('stick'),r=node.clientWidth*.5;
- if(!r){node.style.display='block';r=node.clientWidth*.5}
- joy.id=e.pointerId;joy.ox=e.clientX;joy.oy=e.clientY;node.style.left=joy.ox-r+'px';node.style.top=joy.oy-r+'px';
+ if(game?.view!=='play'||e.target.closest('button')||joy.id!==null||e.button!==0)return;
+ if(e.pointerType==='touch'||e.pointerType==='pen'){
+   document.body.classList.add('touch');
+   if(e.clientX>innerWidth/2||e.clientY<el('hud').querySelector('.life').getBoundingClientRect().bottom)return
+ }
+ let node=el('stick');
+ node.style.display='block';
+ let r=node.offsetWidth*.5,bounds=getComputedStyle(node);
+ let inset=side=>parseFloat(bounds.getPropertyValue('--safe-'+side))||0;
+ // Clamp the drawn ring, but measure movement from the real touch point.
+ joy.id=e.pointerId;joy.ox=e.clientX;joy.oy=e.clientY;joy.range=r*.72;
+ node.style.left=clamp(e.clientX-r,inset('l')+6,innerWidth-inset('r')-2*r-6)+'px';
+ node.style.top=clamp(e.clientY-r,inset('t')+6,innerHeight-inset('b')-2*r-6)+'px';
  el('battle').setPointerCapture(joy.id);doJoy(e)
 }
 function trigger(key){
@@ -49,6 +68,7 @@ function handle(cmd){
  if(a==='beast'){profile.who=i;save();roster();return}
  if(a==='diff'){profile.diff=i;save();roster();return}
  if(a==='inspect'){peek();return}
+ if(a==='outfit'&&g){inspectOutfit(g);return}
  if(a==='detail'){peek(i);return}
  if(a==='close'){if(g)display(g.view);else hideSheet();return}
  if(a==='settings'){settings();return}
@@ -84,21 +104,24 @@ function handle(cmd){
  if(a==='sellOk'){g.sell(i);return}
 }
 document.addEventListener('click',e=>{
+ if(turnNeeded())return;
  let button=e.target.closest('button');if(!button||button.disabled)return;
  let cmd=button.dataset.do;if(!cmd)return;
  if(cmd==='skill'||cmd==='dash'){if(e.detail===0)trigger(cmd);return}
  if(cmd!=='audio'){awake();sound()}handle(cmd)
 });
 document.addEventListener('pointerdown',e=>{
+ if(turnNeeded()||e.button!==0)return;
  if(e.target.closest('#controls button')){e.preventDefault();trigger(e.target.closest('button').dataset.do)}
  else if(e.target.closest('#battle'))startJoystick(e)
 });
 window.addEventListener('pointermove',e=>{if(joy.id===e.pointerId)doJoy(e)});
-for(let ev of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(ev,e=>{if(joy.id===e.pointerId){el('stick').style.display='';resetInput()}});
+for(let ev of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(ev,e=>{if(joy.id===e.pointerId)resetStick()});
 window.addEventListener('keydown',e=>{
+ if(turnNeeded())return;
  let k=e.code;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k)&&game?.view==='play')e.preventDefault();
  if(e.repeat)return;
- if(k==='Escape'||k==='KeyP'){if(game?.view==='play')openPause();else if(['book','settings','peek','sell','overwrite'].includes(activeModal))handle('close');else if(game&&['pause','status','gate'].includes(game.view))handle('back');return}
+ if(k==='Escape'||k==='KeyP'){if(game?.view==='play')openPause();else if(['book','settings','peek','outfit','sell','overwrite'].includes(activeModal))handle('close');else if(game&&['pause','status','gate'].includes(game.view))handle('back');return}
  if(!game&&el('modal').hidden&&k==='Enter'&&document.activeElement?.tagName!=='BUTTON'){awake();handle('start');return}
  if(game?.view==='play'){sticky[k]=true;
  if(['Space','ShiftLeft','ShiftRight'].includes(k))trigger('dash');
@@ -106,7 +129,23 @@ window.addEventListener('keydown',e=>{
 });
 window.addEventListener('keyup',e=>delete sticky[e.code]);
 window.addEventListener('blur',()=>{resetInput();openPause()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){openPause();music.pause()}else if(game&&profile.audio)awake()});
-window.addEventListener('resize',()=>{if(game)paint.change()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){resetInput();openPause();music.pause()}else if(game&&profile.audio)awake()});
+// Rotation works without an orientation-lock or fullscreen API.
+const portrait=matchMedia('(orientation: portrait)');
+const touchScreen=matchMedia('(pointer:coarse), (hover:none)');
+const turnNeeded=()=>mobile&&portrait.matches&&touchScreen.matches;
+function syncViewport(){
+ let rotate=turnNeeded();
+ if(rotate){
+   resetInput();openPause();
+   el('turnHint').textContent=game?.view==='pause'?'战斗已暂停，横屏后点「继续战斗」。':'左手移动，右手冲刺和释放专属技。'
+ }
+ el('stage').inert=rotate;el('rotate').hidden=!rotate;
+ if(game&&!rotate)paint.change()
+}
+window.addEventListener('resize',syncViewport);
+window.addEventListener('pageshow',syncViewport);
+portrait.addEventListener?.('change',syncViewport);
+touchScreen.addEventListener?.('change',syncViewport);
 document.addEventListener('contextmenu',e=>e.preventDefault());
-showCamp();
+showCamp();syncViewport();
