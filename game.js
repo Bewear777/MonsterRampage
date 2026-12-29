@@ -1,0 +1,584 @@
+const min=Math.min,max=Math.max,abs=Math.abs,rand=Math.random,pi=Math.PI,tau=pi*2,cos=Math.cos,sin=Math.sin,hyp=Math.hypot,clamp=(n,a,b)=>max(a,min(b,n)),roll=n=>Math.floor(rand()*n),choice=a=>a[roll(a.length)],ids=n=>Array.from({length:n},(_,i)=>i),dist=(a,b)=>hyp(a.x-b.x,a.y-b.y),angle=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x),offset=(p,a,r)=>({x:p.x+r*cos(a),y:p.y+r*sin(a)});
+function drawN(arr,n=3){let pool=arr.slice(),out=[];while(pool.length&&out.length<n){let v=choice(pool);out.push(v);pool=pool.filter(x=>x!==v)}return out}
+const W=1420,H=884,X=72,Y=57;
+const inkFx=['#ff883d','#c881ff','#ffdf55','#b9acff','#48f8bc','#fff2c0','#ffbe65','#72fbff','#88dfff','#fff6bd','#8affdc','#ffdf71','#ff9260','#8cc8ff','#b56eff'];
+class Run{
+ constructor(who,diff,bridge){
+ this.bridge=bridge;this.who=who;this.diff=diff;this.wave=1;this.endless=false;this.mod=-1;this.cleared=0;this.foes=[0,1,2,3];this.round=0;this.rush=false;this.order=[];this.finds=0;this.level=1;this.xp=0;this.gold=8;this.kills=0;this.sec=0;this.points=0;
+ let b=beasts[who];this.p={x:W/2,y:H/2,hp:b[7],base:b[7],shield:0,speed:b[8],r:19,dx:1,dy:0,walk:false,ifr:0,dash:0,dcd:0,scd:0,fury:0,rage:0,hit:0};
+ this.p.atk=0;this.p.rate=0;this.p.arm=0;this.p.mag=0;this.p.haste=1;
+ this.org=[{id:b[9],star:1,cd:0}];this.gen=[];this.grafts=[];this.route=-1;this.phase=0;this.pet=-1;this.petLv=0;this.extra=0;this.trial=false;this.quest=-1;this.queue=[];this.pays=0;this.bag=[];this.discovery=[];this.uid=0;this.view='new';this.clear()
+ }
+ clear(){this.en=[];this.shots=[];this.drops=[];this.circles=[];this.allies=[];this.fx=[];this.texts=[];this.traps=[];this.clock={};this.boss=null;this.jam=-1;this.jt=0;this.dashHit=new Set();this.shake=0;this.jam=-1}
+ get need(){return 23+this.level*8}
+ get maxhp(){return this.p.base+(this.has(31)?32:0)+(this.has(34)?55:0)}
+ get speed(){return min(465,this.p.speed*(1+(this.mod===2?.18:0)+(this.has(41)?.1:0)+(this.has(52)?.12:0)+(this.p.rage>0?.16:0)+(this.has(64)&&this.p.hp<=this.maxhp*.7?.15:0)))}
+ get grade(){return this.wave%5===0}
+ get bossId(){return Math.floor((this.wave-1)/5)%4}
+ get mode(){return this.endless?2:this.rush?1:0}
+ get tier(){return this.endless?max(0,Math.floor((this.wave-1)/5)-3):0}
+ get heat(){return max(0,this.wave-20)}
+ get scene(){return this.endless?'无尽 '+this.wave+' 波':this.rush?'连战 '+(this.round+1)+'/8':'第 '+this.wave+' 波'}
+ get foe(){return this.rush?this.order[this.round]:this.foes[this.bossId]}
+ get last(){return this.rush?this.round===7:!this.endless&&this.wave===20}
+ get head(){return this.endless?this.scene:this.rush?'第 '+(this.round+1)+' / 8 战':'第 '+this.wave+' / 20 波'}
+ extend(){
+ if(this.view!=='won'||this.rush||this.endless)return;
+ this.endless=true;this.cleared=20;this.xp=min(this.xp,this.need-1);this.bridge.record?.(20,this.diff);
+ this.queue=['boss','prism','anomaly','shop'];this.advance()
+ }
+ beginRush(){
+ this.rush=true;this.wave=5;this.level=5;this.p.base+=12;this.p.hp=this.maxhp;this.gold=20;
+ this.order=ids(4).flatMap(i=>rand()<.5?[i,i+4]:[i+4,i]);
+ this.org[0].star=2;
+ for(let id of drawN([2,4,6,7,8,9,11,13].filter(i=>!this.own(i)),2))this.org.push({id,star:2,cd:0});
+ this.queue=['evolve','gene','launch'];this.advance()
+ }
+ get name(){return this.route===-1?beasts[this.who][0]:beasts[this.who][11][this.route][0]}
+ get cfg(){return this.who*3+this.route}
+ get dc(){return max(.42,2.45*(this.mod===0?.6:1)*(this.who===3?.75:this.who===6?.8:1)*(this.graft(20)?.5:1)*(this.evo(18)?1-.1*this.phase:1)*(this.graft(0)?.7:1)*(this.has(49)?.5:1)*(this.evo(0)?1-.12*this.phase:1))}
+ get sc(){return max(1.05,[7.6,10,12,10,8,8,7,10,7.5,10][this.who]*(this.graft(22)?.5:1)*this.p.haste*(this.has(40)?.75:1)*(this.has(49)?.5:1))}
+ has(n){return this.gen.includes(n)&&this.jam!==n}
+ own(n){return this.org.some(o=>o.id===n)}
+ graft(n){return this.grafts.includes(n)}
+ evo(n){return this.route>=0&&this.cfg===n}
+ family(k){return this.gen.filter(v=>fam(v)===k&&this.jam!==v).length}
+ damage(){let p=this.p;return (this.mod===3?1.5:1)*(1+p.atk+this.phase*.14+(this.has(22)?.18:0)+(this.has(25)?.65:0)+(this.has(27)?.75:0)+(this.has(56)?min(.6,Math.floor(this.gold/5)*.04):0)+(this.family(2)>=4?min(.6,(this.wkills||0)*.01):0)+(this.graft(5)?.45:0)+(this.has(64)&&p.hp>this.maxhp*.7?.35:0)+(this.has(67)&&p.shield>0?.45:0))*(p.rage>0?1.55:1)*[1.23,1,.95][this.diff]}
+ rate(){let p=this.p;return (this.mod===2?1.45:1)*(1+p.rate+(this.has(21)?.2:0)+(this.family(4)>=2?.18:0)+(this.graft(8)?.35:0)+(this.has(69)?.3:0)+(this.overdrive>0?.72:0)+(p.hp<this.maxhp/2?((this.has(24)?.55:0)+(this.family(2)>=2?.35:0)):0)+(p.rage>0?.67:0)+(this.family(4)>=6&&this.t%7<3?.9:0))*(this.has(25)?.82:1)}
+ go(view){this.view=view;this.bridge.view(view)}
+ sound(key){this.bridge.sound(key)}
+ notice(s){this.bridge.note(s)}
+ fxAt(e,color,r=42,life=.35,k='ring',to=null){if(this.fx.length<220)this.fx.push({x:e.x,y:e.y,c:color,r,k,d:life,t:life,to:to?{x:to.x,y:to.y}:null})}
+ pop(e,s,c='#fff6da',size=17){
+ if(typeof s==='number'&&e.uid){
+ let prev=e.label;
+ if(prev&&prev.t>.48){prev.s+=s;prev.size=min(23,prev.size+1);return}
+ }
+ let text={x:e.x-14+rand()*28,y:e.y-(e===this.p?86:e.boss?103:36),s,c,size,t:.71};
+ if(this.texts.length<70){this.texts.push(text);if(typeof s==='number')e.label=text}
+ }
+ heal(n){let p=this.p;n=Math.min(this.maxhp-p.hp,n*(this.family(3)>=2?1.35:1));if(n<=0)return;p.hp+=n;this.pop(p,'+'+Math.ceil(n),'#8aff80');if(this.view==='play'&&this.family(3)>=4)this.blast(p,138,20+n,'#6cffab')}
+ shield(n){this.p.shield=min(this.maxhp*1.5,this.p.shield+n*(this.family(3)>=2?1.35:1))}
+ tick(key,dt,gap,fn){let n=(this.clock[key]??.36)-dt;if(n<=0){n=gap;fn()}this.clock[key]=n}
+ start(){
+ this.bridge.save();this.clear();this.overdrive=0;this.sink=null;this.garden=null;this.shower=0;this.dodged=false;this.cache=null;this.found=false;this.t=0;this.limit=(30+(this.wave%5)*2)*(this.has(58)?.8:1);
+ this.timer=this.grade?60:this.limit;this.wkills=0;this.combo=0;this.hits=0;this.bites=0;this.mateHits=0;this.split=0;this.lastHunt=0;this.spawnDelay=.18;this.revives=(this.has(38)?1:0)+(this.family(3)>=6?1:0)+(this.family(2)>=6?1:0);
+ Object.assign(this.p,{x:this.grade?W/2-132:W/2,y:this.grade?H*.59:H/2,ifr:1.55,dash:0,dcd:0,scd:0,rage:this.has(43)?5:0,walk:false,hit:0,r:this.has(34)?23:19});
+ this.p.shield=min(this.p.shield,40);this.shield((this.has(30)?22:0)+(this.graft(1)?35:0)+(this.who===7?22:0)+(this.graft(17)?30:0)+(this.graft(10)?55:0)+(this.has(67)?40:0));this.org.forEach(o=>o.cd=.12);
+ if(this.grade){this.boss=this.spawn(bossModel(this.foe),false,W/2+166,H*.48);this.timer=60}
+ for(let i=0;i<5+min(18,Math.floor(this.wave/3));i++)this.spawn();
+ if(!this.grade){for(let j of [-1,1])this.spawn(5,false,this.p.x+231*j,this.p.y+116*j)}
+ this.hazard=6.7;this.meteor=3;this.spiral=4.2;
+ if(this.mod===5)for(let i=0;i<2;i++)this.ally(this.who,999,3,2.26);
+ for(let i=0;i<this.extra+(this.mod===1?3:0)+min(5,Math.floor(this.tier/2))+(this.has(55)?1:0)+(this.wave%3===0?1:0);i++)this.spawn(null,true);this.extra=0;
+ this.org.forEach(o=>{if([3,11].includes(o.id))for(let k=0;k<1+Number(this.has(16));k++)this.ally(o.id===3?3:4,999,o.id,Math.pow(1.64,o.star-1))});
+ if(this.graft(14))for(let j=0;j<2;j++)this.ally(23,999,11,1.23);
+ if(this.pet>=0)this.ally(this.pet,999,20+this.pet,1+(this.petLv-1)*.52);
+ for(let i=0;i<Number(this.has(10))+Number(this.has(15))+Number(this.has(16))+(this.graft(2)?2:0)+(this.family(1)>=4?2:0);i++)this.ally(this.graft(2)?4:this.who,999,3,.83);
+ if(this.has(12)){this.ally(this.who,12);this.ally(this.who,12)}
+ this.queue=[];this.go('play');this.sound('begin');this.notice(this.grade?bossNames[this.foe]+' 来袭！':(this.mod>=0?anomalies[this.mod][0]:worlds[this.bossId])+'  ·  '+this.scene)
+ }
+ spawn(id=null,elite=false,x,y){
+ if(this.en.length>98)return;
+ if(id==null){let list=[5,5,6,6];if(this.wave>=2)list.push(7);if(this.wave>=4)list.push(8);if(this.wave>=7)list.push(9,9);id=rand()<.245?23+this.bossId:choice(list)}
+ if(x==null){let a=rand()*tau,d=300+rand()*325,pt=offset(this.p,a,d);x=clamp(pt.x,X,W-X);y=clamp(pt.y,Y,H-Y);if(hyp(x-this.p.x,y-this.p.y)<260){x=this.p.x<W/2?W-X:X;y=Y+rand()*(H-2*Y)}}
+ let boss=id>=10&&id<23,k=boss?this.bossId:id>=23?id-18:id-5,n=min(20,this.wave),mode=[.76,1+n*.027,1.48+n*.055][this.diff],hp=mode*(boss?[1960,5650,11900,21500][k]:(14+n*2.7+n*n*.23)*[.79,1.22,.92,1.4,1.11,.83,1.03,1.32,.85][k]*(elite?2.45:1));
+ if(this.heat>0){
+ // New chapters revisit the same arenas, while threat always increases.
+ let h=this.heat;
+ hp*= (boss?21500/[1960,5650,11900,21500][k]:1)*(1+.064*h+.0011*h*h);
+ }
+ if(this.mod===5)hp*=1.3;
+ if(boss&&!this.rush)hp*=[1,1.37,1.74][this.diff];
+ if(boss&&this.rush)hp*=[1.04,1.56,1.12,1.58,1.18,1.57,1.27,1.62][this.round];
+ let e={id,x,y,uid:++this.uid,r:boss?46:elite?24:15,hp,max:hp,boss,elite,speed:(boss?50+k*7:[74,52,48,42,93,79,57,77,81][k]+n*2.65)*[.81,1.06,1.23][this.diff]*(.9+rand()*.21),act:boss?2.2:1+rand()*3,blink:0,slow:0,burn:0,venom:0,charge:0,vx:0,vy:0,mark:elite?roll(4):-1,step:0};
+ if(this.heat>0)e.speed*=1+min(.52,this.heat*.011);
+ if(!boss&&this.mod===2)e.speed*=1.3;
+ if(e.mark===0)e.hp=e.max*=1.33;if(e.mark===1)e.speed*=1.31;this.en.push(e);return e
+ }
+ closest(a,range=1e4,exclude=null){let best=null;for(let e of this.en){if(e.hp<=0||exclude?.includes(e.uid))continue;let d=(a.x-e.x)**2+(a.y-e.y)**2;if(d<range*range){range=Math.sqrt(d);best=e}}return best}
+ dense(){let center=this.closest(this.p),count=0;for(let e of this.en.slice(0,20)){let n=this.en.reduce((a,j)=>a+((e.x-j.x)**2+(e.y-j.y)**2<10900),0);if(n>count){count=n;center=e}}return center||this.p}
+ rage(n){let p=this.p;if(p.rage>0)return;p.fury+=n*(this.has(23)?1.55:1);if(p.fury>=100){p.fury=0;p.rage=this.has(28)?9:5;this.fxAt(p,'#ffb424',192,.65);this.sound('power');this.notice('奶凶暴走！');if(!this.who)this.radial(p,15,34,0);if(this.who===1)this.heal(26);if(this.who===2)this.shield(35);if(this.who===3)for(let i=0;i<3;i++)this.ally(3,6);if(this.who===4)this.blast(p,226,70,'#49fda5');
+ if(this.who===5)this.radial(p,19,46,8,{pierce:3});if(this.who===6){this.chain(p,10,66);p.dcd=0}if(this.who===7)this.shield(46);
+ if(this.who===8){this.heal(24);this.blast(p,188,96,'#69fefe',10)}if(this.who===9)this.seekers(9,46,3);
+ if(this.has(65))this.blast(p,1800,96,'#ffa525')}}
+ hit(e,n,kind=-1,fromAlly=false){
+ if(!e||e.hp<=0||this.view!=='play')return;
+ let p=this.p,d=n*this.damage()*(this.has(29)&&e.boss?1.65:1);let primary=kind!==-1;
+ if(fromAlly){d*=(this.has(11)?1.4:1)*(this.has(19)?2:1)*(this.family(1)>=2?1.35:1);if(this.has(14)){e.slow=1.6;e.burn=2}this.mateHits++;if((this.has(15)||this.own(5)&&(this.own(3)||this.own(11)))&&this.mateHits%6===0)this.heal(2)}
+ if(this.who===5&&e.slow>0)d*=1.3;
+ if(this.who===8&&e.hp<e.max*.4)d*=1.6;
+ if(this.graft(15)&&e.slow>0)d*=1.35;
+ if(this.graft(18)&&dist(p,e)<180)d*=1.55;
+ if(this.graft(23)&&e.boss)d*=1.45;
+ if(this.graft(15)&&primary)e.slow=1.8;
+ if(kind===1)e.venom=2.1;
+ if(kind===8)e.slow=2;
+ if(kind===0||primary&&(this.who===0||this.family(0)>=2)){e.burn=2;e.fire=max(e.fire||0,n*.14)}
+ if(kind===5&&++this.bites%2===0)this.heal(2);
+ if(primary&&this.has(24)&&p.hp<this.maxhp*.5&&this.hits%5===4)this.heal(1.4);
+ if(e.boss){
+ let r=.35+min(.65,this.t*.048);
+ d*=r;
+ if(e.guard>0)d*=.16;
+ else if(e.hp>e.max*.5&&e.hp-d<=e.max*.5){e.guard=2.7;e.act=min(e.act,.64);this.fxAt(e,'#ff4e3a',153,.67);this.radial(e,14,18,14,{bad:true,v:192});this.notice('首领暴怒 · 留意弹幕')}
+ }
+ e.hp-=d;e.blink=.106;
+ if(primary||n>18)this.pop(e,Math.round(d),d>66?'#ffe25f':'#fff9e9',d>66?21:15);
+ if(this.has(29)&&!e.boss&&e.hp<e.max*.35)e.hp=0;
+ if(e.hp<=0){this.kills++;this.wkills++;this.rage(e.elite?(this.has(65)?33:9):1.6);
+ if(e.elite&&this.mod===1){this.heal(12);this.gold+=8;this.pop(p,'+8 金','#ffea77')}
+ if(this.has(71)&&this.wkills%20===0){this.gold+=5;this.heal(5);this.pop(p,'+5 金','#ffdf61')}
+ if(this.has(54)&&this.quest>=0&&this.kills-this.quest>=80){this.quest=-2;this.p.atk+=.3;this.gold+=45;this.notice('悬赏完成！ +45 金 · 伤害提升 30%')}
+ if(!this.rush)this.drops.push({x:e.x,y:e.y,amt:e.boss?20:e.elite?7:1,age:0});this.fxAt(e,inkFx[kind]||'#fff3a4',e.boss?105:28,.36,'dust');if(this.who===1&&this.wkills%12===0)this.heal(3);
+ if(e.mark===2)for(let j of [-1,1])this.spawn(5,false,e.x+22*j,e.y);
+ if(e.burn>0&&this.has(6))this.blast(e,82,24,'#ff8b38');
+ }
+ if(primary){
+ this.hits++;
+ if(this.who===9&&this.hits%7===0)this.aura(e,88,42,12,.1,.32);
+ if(this.has(60)&&this.hits%8===0){this.blast(e,93,37,'#ff9a42');for(let v of this.en)if(dist(v,e)<93)v.slow=1.8}
+ if(this.has(61)&&!e.zapped){e.zapped=true;this.fxAt({x:e.x-18,y:e.y-164},'#5bf3ff',3,.21,'bolt',e);this.hit(e,26)}
+ if(this.has(68)&&this.hits%10===0)this.seekers(2,21,2);
+ if(e.venom>0&&e.burn>0&&!(e.react>0)){e.react=.9;this.react(e,0)}
+ if(kind===7&&e.slow>0&&!(e.frost>0)){e.frost=.8;this.react(e,1)}
+ if(this.has(0)&&this.hits%5===0)this.blast(e,79,18,'#ff9827');
+ if(fromAlly&&this.family(1)>=6)this.blast(e,72,17,'#ffffb3')
+ }
+ }
+ react(e,k){this.blast(e,105,(this.family(0)>=4?2:1)*(k?37:30),k?'#74f8ff':'#ffb645');this.pop(e,k?'碎冰':'爆燃',k?'#b9ffff':'#ffd468',19);if(!this.discovery.includes(k)){this.discovery.push(k);this.notice('发现联动 · '+lore[k][0])}}
+ blast(a,r,d,c,k=-1,knock=0){this.fxAt(a,c,r,.38);for(let e of this.en){if(e.hp<=0||dist(a,e)>r+e.r)continue;this.hit(e,d,k);if(knock&&!e.boss){let t=angle(a,e);e.vx=cos(t)*knock;e.vy=sin(t)*knock}}}
+ hurt(n,enemy){
+ let p=this.p;if(p.ifr>0||p.dash>0||p.rage>0&&this.has(28)||this.view!=='play')return;
+ let arm=p.arm+(this.evo(22)?.08*this.phase:0)+(this.graft(19)?.18:0)+(this.has(33)?.14:0)+(this.has(19)?.18:0)+(this.evo(1)?this.phase*.095:0)+(this.evo(7)?min(this.phase*.12,this.gold*.005):0);
+ n*=(1+.024*this.heat)*(this.mod===3?1.35:1)*[.64,1,1.28][this.diff]*(1-min(.73,arm))*(this.has(27)?1.3:1)*(this.graft(5)?1.15:1);
+ let s=min(p.shield,n);p.shield-=s;n=Math.ceil(n-s);p.hp-=n;p.hit=.26;p.ifr=.78;this.shake=6;
+ this.sound('hurt');this.pop(p,n?('−'+n):'格挡',n?'#ff8c8a':'#abfcff',23);this.rage(8);
+ if(enemy?.mark===3)enemy.hp=min(enemy.max,enemy.hp+n*2);
+ if(this.who===7)this.blast(p,149,33,'#7aff9a',6,314);
+ if(this.graft(17)){this.blast(p,155,41,'#abecff',8);for(let e of this.en)if(!e.boss&&dist(e,p)<156)e.freeze=1.1}
+ if(this.evo(22))this.radial(p,8+this.phase*3,36,6,{pierce:1});
+ if(this.has(35))for(let i=0;i<(this.has(34)?3:1);i++)this.ally(this.who,6);
+ if(this.has(37)){this.radial(p,14,32,9);this.blast(p,123,40,'#ffda67')}
+ if(this.has(17))this.seekers(4,38,1);if(this.evo(14))this.seekers(this.phase+2,29,4);
+ if(p.hp<=0){if(this.revives>0){this.revives--;p.ifr=2.8;p.hp=this.maxhp*(this.family(2)>=6?1:.65);this.notice('破茧重生！');this.blast(p,189,72,'#90ffb2',-1,300)}else{p.hp=0;this.finish(false)}}
+ }
+ fire(a,theta,d,k=4,opts={}){if(this.shots.length>380)return;let bad=!!opts.bad;
+ this.shots.push({x:a.x,y:a.y,theta,d,k,v:bad?185:465,r:bad?8:k==2?10:6,t:bad?5.8:1.54,pierce:!bad&&this.has(44)?1:0,bounce:!bad&&this.has(42)?2:0,seek:!bad&&this.has(44),seen:[],...opts})}
+ radial(a,n,d,k=9,opts={}){let t=rand()*tau;for(let j=0;j<n;j++)this.fire(a,t+j*tau/n,d,k,opts)}
+ seekers(n,d,k){this.radial(this.p,n,d,k,{seek:true,v:373,ally:true,t:2.1})}
+ aura(pos,r,d,k=1,time=3,wait=0,ally=false){this.circles.push({x:pos.x,y:pos.y,r,d,k,t:time,wait,gap:0,ally})}
+ chain(pos,n,d,ally=false){let seen=[],a=pos;for(let j=0;j<n;j++){let e=this.closest(a,j?250:448,seen);if(!e)break;this.fxAt(a,'#91fbff',3,.24,'bolt',e);seen.push(e.uid);this.hit(e,d,7,ally);a=e}}
+ ally(id,t,k=3,mul=1,pos=null){if(this.allies.length>=22)return;let a=rand()*tau;this.allies.push({id,t,k,mul,a,...(pos||offset(this.p,a,65)),cd:.1,still:!!pos})}
+ turret(pos,t=6,mul=1){this.ally(2,t,13,mul,{x:pos.x,y:pos.y})}
+ dash(){
+ let p=this.p;if(this.view!=='play'||p.dcd>0)return;
+ p.dcd=this.dc;p.dash=.197;p.ifr=max(p.ifr,.32);p.ax=p.dx;p.ay=p.dy;this.dashHit.clear();this.perfect=false;
+ this.sound('dash');this.fxAt(p,'#b4fcff',54,.31);
+ if(this.has(66))this.shield(6);
+ if(this.graft(13))this.radial(p,12,22,1,{pierce:1});
+ if(this.graft(20))this.blast(p,157,51,'#ffae5a',6);
+ if(this.who===6)this.chain(p,6,38);
+ if(this.evo(16))this.shield(3+this.phase*2);
+ if(this.evo(18))this.seekers(2+this.phase,27,7);
+ if(this.evo(24))this.bite();
+ if(this.has(46))this.org.forEach(o=>o.cd=0);
+ if(this.evo(11))for(let j=0;j<this.phase;j++)this.ally(3,5,3,1,offset(p,tau*j/this.phase,24))
+ }
+ dodge(){if(this.perfect)return;this.perfect=true;this.dodged=true;if(this.has(66))this.heal(6);if(this.mod===4){this.heal(10);this.shield(12)}this.rage(30);this.p.ifr=.67;this.pop(this.p,'完美闪避','#ffe869',22);this.blast(this.p,137,32,'#d7fafd',-1,185);if(this.has(26)){this.p.scd=0;this.purge()}}
+ purge(){this.shots=this.shots.filter(q=>!q.bad);this.fxAt(this.p,'#c7ffff',382,.48)}
+ bite(){let p=this.p;this.blast(p,171,43+18*this.phase,'#fc8072',5);if(this.closest(p,192))this.heal(2+this.phase)}
+ skill(){
+ let p=this.p;if(this.view!=='play'||p.scd>0)return;p.scd=this.sc;p.ifr=max(p.ifr,.34);
+ this.pop(p,beasts[this.who][5],'#ffe679',21);this.sound('power');this.shake=4;
+ switch(this.who){
+ case 0:this.blast(p,214,78,'#ff8635',0,404);this.radial(p,18,36,0,{pierce:2,r:10});break;
+ case 1:for(let i=0;i<5;i++)this.aura(offset(p,i*tau/5,121),104,19,1,4.6);this.heal(20);this.blast(p,158,38,'#ca87ec',1);break;
+ case 2:for(let s of [-1,1])this.turret(offset(p,s==1?0:pi,48),8,1.8);this.blast(p,124,39,'#9ccfff',7,194);break;
+ case 3:for(let i=0;i<3;i++)this.ally(3,7,3,1.68);p.ifr=1.25;break;
+ case 4:this.aura(p,233,17,14,3);this.blast(p,229,51,'#65ffe8',4);for(let e of this.en)if(!e.boss&&e.hp>0&&dist(e,p)<231&&e.hp/e.max<.55){this.hit(e,1000);this.heal(4)}if(this.evo(14))this.seekers(this.phase+3,28,4);break;
+ case 5:this.shield(18);this.blast(p,276,45,'#acfcff',8);this.radial(p,16,35,8,{pierce:3,v:408,r:9});
+ for(let e of this.en)if(dist(e,p)<280)e.freeze=e.boss?.6:2.6;break;
+ case 6:p.dcd=0;this.overdrive=4;this.chain(p,11,76);this.blast(p,169,39,'#fffa8c',7,205);break;
+ case 7:this.shield(32);p.ifr=1.39;for(let j=0;j<8;j++)this.aura(offset(p,j*pi/4,130),58,32,12,.1,.23);
+ this.blast(p,163,64,'#70ffba',6,252);break;
+ case 8:{let count=this.en.filter(e=>dist(e,p)<223&&e.hp>0).length;
+ this.aura(p,226,24,14,2.46);this.blast(p,223,78,'#60f8ff',10);this.heal(min(27,count*3));if(this.evo(24))this.bite();break}
+ case 9:{this.purge();let a=this.dense();for(let j=0;j<7;j++)this.aura(j?offset(a,j*pi/3,118):a,99,55,12,.1,.21+j*.143);break}
+ }
+ if(this.mod===5)this.heal(10);if(this.graft(16))this.radial(p,19,56,8,{pierce:2});
+ if(this.has(63))for(let i=0;i<2;i++)this.ally(this.who,8,3,2);
+ if(this.has(69))this.org.forEach(o=>o.cd=0);
+ if(this.has(13))this.ally(3,7);if(this.has(36))this.shield(22);if(this.graft(3))this.purge()
+ }
+ weapon(o,dt){
+ let k=o.id,p=this.p,close=[0,5,6,10].includes(k),m=this.has(20)&&close?1.25:1,
+ range=([174,404,492,0,490,123,137,460,469,345,169,0,337,540,435][k]||0)*m;
+ o.cd-=dt*this.rate();if(o.cd>0||!range)return;
+ let e=this.closest(p,range+12);if(!e)return;let a=angle(p,e),power=Math.pow(1.64,o.star-1)*(this.has(48)&&parts[k][5]===4?1.35:1),d=parts[k][3]*power*(this.has(20)&&close?1.45:1);
+ o.cd=parts[k][2];let shoot=(t,opts={})=>{if(this.has(47))for(let j of [-1,1])this.fire(p,t+.081*j,d*.8,k,opts);else this.fire(p,t,d,k,opts)};
+ if(k===0){this.fxAt(p,inkFx[0],range,.29,'fan',{x:e.x,y:e.y});for(let j of this.en)if(dist(j,p)<=range+j.r&&cos(a-angle(p,j))>.37)this.hit(j,d*1.25,k);
+ for(let i of this.has(7)?[-.29,0,.29]:[0])this.fire(p,a+i,d*.69,k,{t:.53,pierce:2,r:9,v:403})}
+ if(k===1)this.aura(e,91,d,1,2.77);
+ if(k===2)shoot(a,{blast:72});if(k===4)shoot(a,{bounce:2+2*Number(this.has(42))});
+ if(k===5||k===6||k===10){this.blast(p,range,d,inkFx[k],k,k===10?262:0)}
+ if(k===7)this.chain(p,4,d);
+ if(k===8){shoot(a,{pierce:2+Number(this.has(44))});}
+ if(k===9)this.radial(p,12,d,9,{pierce:1});
+ if(k===12)this.aura(e,127,d,k,.15,.65);
+ if(k===13)this.turret(p,6.1,power);
+ if(k===14)this.aura(e,139,d,14,2)
+ }
+ spec(dt){
+ let p=this.p,u=this.phase,r=this.cfg,a=this.closest(p),t=a?angle(p,a):0;
+ let every=(key,n,fn)=>this.tick(key,dt,n,fn);
+ if(this.route>=0)switch(r){
+ case 0:if(p.dash>0)every('path',.055,()=>this.aura(p,59+12*u,18,0,2.4));else this.clock.path=0;break;
+ case 1:every('armor',.59,()=>this.blast(p,101+u*13,12+u*6,'#ed782d',0));break;
+ case 2:every('tri',1.33-.184*u,()=>{for(let j=-1;j<2;j++)this.fire(p,t+j*.45,18+u*7,0,{pierce:u===3?2:0,r:9})});break;
+ case 3:every('flowers',3.4,()=>{this.radial(p,6+3*u,26,1);this.heal(u*2)});break;
+ case 4:every('veil',1.01,()=>this.aura(p,87+30*u,13+u*3,1,2.04));break;
+ case 5:every('spores',1.85,()=>this.radial(p,u+2,29,1,{seek:true,blast:58,ally:true}));break;
+ case 6:every('siege',2.45,()=>{let e=this.dense();for(let j=0;j<u;j++)this.fire(p,angle(p,e)+.155*(j-1),45,2,{blast:118,r:13,seek:true})});break;
+ case 7:every('fists',1,()=>this.blast(p,150,28+14*u,'#ffee83',6,104));break;
+ case 8:every('arc',1.3,()=>this.chain(p,2+2*u,22+5*u));break;
+ case 9:every('hunt',1.39,()=>{this.seekers(2+u,20,3);if(this.wkills>this.lastHunt)this.heal(u);this.lastHunt=this.wkills});break;
+ case 10:this.orbs(1+u,dt,3);break;
+ case 12:every('frost',2.48,()=>{this.radial(p,6+2*u,30,8);this.blast(p,135+u*16,24,'#c2fffa',8);for(let e of this.en)if(dist(p,e)<135+u*16)e.freeze=.74});break;
+ case 13:every('rain',2.4,()=>this.radial(p,4+u*3,29,9,{pierce:1}));break;
+ }
+ if(this.route>=0)switch(r){
+ case 15:every('icefan',1.27,()=>{for(let i=-u;i<=u;i++)this.fire(p,t+i*.172,23+u*4,8,{pierce:3,r:8})});break;
+ case 16:if(p.dash>0)every('iceslide',.051,()=>this.aura(p,67+u*12,13+u*3,8,3));else this.clock.iceslide=0;break;
+ case 17:every('flamefox',1.46,()=>{this.seekers(u+1,25,8);if(++this.shower%4===0)this.heal(u*3)});break;
+ case 19:every('hook',1.73-u*.176,()=>{if(this.closest(p,166))this.rage(4);this.blast(p,154+14*u,43+17*u,'#ffe55b',7,215)});break;
+ case 20:every('rail',1.42,()=>{for(let s of [-1,1])this.fire(offset(p,t+pi/2,23*s),t,36+12*u,7,{blast:88,v:600,r:11,seek:true})});break;
+ case 21:every('bamboo',2.54,()=>this.aura(this.dense(),109+u*24,14+6*u,8,2.76));break;
+ case 23:every('lotus',1.17,()=>{if(++this.shower%2===0){this.heal(u*2);this.fxAt(p,'#7effaf',110)}else this.radial(p,10+u*4,41,9,{pierce:1})});break;
+ case 25:every('surf',1.63-u*.17,()=>this.blast(p,198+u*8,36+19*u,'#8efffd',8,224));break;
+ case 26:every('vortex',2.37,()=>this.aura(this.dense(),126+u*29,18+6*u,14,2.62));break;
+ case 27:every('starlight',1.35,()=>this.radial(p,2+u,22,3,{seek:true,bounce:1+u}));break;
+ case 28:every('spirit',5,()=>this.ally(9,7+u,3,1.4+.61*u));break;
+ case 29:every('dream',3.8,()=>{this.aura(p,163+15*u,16+u*6,1,3.6);this.garden={x:p.x,y:p.y,end:this.t+3.6};});if(this.garden?.end>this.t&&dist(p,this.garden)<163+15*u)every('dreamHeal',.8,()=>this.heal(1+u));break
+ }
+ if(this.graft(9))every('comet',3,()=>this.seekers(7,41,3));
+ if(this.graft(11))every('regen',4,()=>this.heal(8));
+ if(this.graft(19))every('buff',6,()=>this.shield(12));
+ if(this.graft(21))every('suck',2.4,()=>this.aura(this.dense(),201,36,14,2.52));
+ if(this.has(1))every(1,4,()=>this.radial(p,8,19,8));
+ if(this.has(2))every(2,1.1,()=>this.blast(p,123,12,'#ffc471',0));
+ if(this.has(3))every(3,3,()=>this.chain(p,4,21));
+ if(this.has(4)&&a)every(4,1.95,()=>this.aura(a,117,11,1,3));
+ if(this.has(5))every(5,1.48,()=>{if(a)this.hit(a,19,8);this.chain(p,3,21)});
+ if(this.has(7)&&!this.own(0))every(7,1.42,()=>{for(let j=-1;j<=1;j++)this.fire(p,t+j*.26,25,0)});
+ if(this.has(8))every(8,2,()=>{this.blast(p,222,21,'#89eaff',8);this.chain(p,8,36);this.radial(p,11,29,0)});
+ if(this.has(9))this.orbs(3,dt,0);
+ if(this.has(18))every(18,6,()=>{if(this.split++<6)this.ally(this.who,999)});
+ if(this.has(32))every(32,3,()=>this.heal(3));
+ if(this.has(39))every(39,3,()=>{this.heal(8);this.aura(p,205,20,1,3)});
+ if(this.has(45))every(45,5,()=>this.turret(p,5.5));
+ if(this.family(4)>=4)every('turret',5,()=>this.turret(offset(p,1.3,36),5.5));
+ if(this.has(59))every(59,3,()=>this.radial(p,17,24+min(57,this.gold*.65),9));
+ if(this.family(0)>=6)every('storm',4,()=>{this.blast(p,322,70,'#8beeff',8);this.radial(p,24,51,0)});
+ if(this.graft(4))every('fade',7,()=>p.ifr=1.5);
+ if(this.graft(6))every('bomb',3,()=>{let e=this.dense();this.aura(e,156,118,12,.1,.48)});
+ }
+ orbs(n,dt,k){this.tick('orbs'+k,dt,.16,()=>{for(let i=0;i<n;i++){let b=offset(this.p,this.t*3.1+i*tau/n,k===3?99:129);this.blast(b,39,19,inkFx[k],k);if(k===3)for(let q of this.shots)if(q.bad&&dist(q,b)<51)q.t=0}})}
+
+ enemy(e,dt){
+ let p=this.p,t=angle(e,p),d=dist(e,p),k=e.id,n=min(this.wave,24);
+ e.blink-=dt;e.guard=(e.guard||0)-dt;e.react=(e.react||0)-dt;e.frost=(e.frost||0)-dt;e.freeze=(e.freeze||0)-dt;e.slow-=dt;e.burn-=dt;e.venom-=dt;
+ if(e.burn>0){e.tick=(e.tick||0)-dt;if(e.tick<=0){e.tick=.47;this.hit(e,((e.fire||0)+2.3)*(this.has(2)?2:1));if(!e.hp||e.hp<=0)return}}
+ let speed=e.speed*(e.slow>0?.47:1)*(e.freeze>0?.02:1),bad={bad:true};e.act-=dt;
+ if(e.boss){
+ let j=this.foe;
+ if(this.t>60)speed*=1.83;
+ if(e.act<=0){
+ e.step++;e.act=(e.hp<e.max*.43?2.16:3.26)*(this.t>60?.73:1);
+ if(this.tier>0){
+ e.act*=max(.72,1-this.tier*.037);
+ if(e.step%2===0)this.radial(e,7+min(14,this.tier),18,14,{bad:true,v:187});
+ else this.beam(p,e.step*.73+this.tier,28,21,1.29);
+ }
+ if(j===0){if(e.step%2){for(let i=0;i<4;i++){let b=offset(e,i*pi/2,67);this.spawn(5,false,b.x,b.y)}this.radial(e,10,14,1,bad)}
+ else this.warn(e,p,113,22)}
+ if(j===1){this.radial(e,13,16,3,bad);
+ if(e.step%2&&this.gen.length){this.jam=choice(this.gen.filter(i=>![31,34].includes(i)))??-1;this.jt=5;if(this.jam>=0)this.notice('暂时封印 · '+genes[this.jam][0]+'  5 秒')}
+ this.warn(e,p,102,19)}
+ if(j===2){this.radial(e,15,16,2,{bad:true,v:202});if(e.step%2===0)this.spawn(8,true,e.x,e.y-50);
+ for(let i=-1;i<=1;i++)this.warn(e,{x:p.x+119*i,y:p.y},73,21)}
+ if(j===3){for(let i=0;i<3;i++)this.spawn();this.radial(e,21,19,14,{bad:true,v:167});this.warn(e,p,123,27);
+ if(e.hp<e.max*.5)for(let i=0;i<4;i++)this.warn(e,offset(p,i*pi/2,208),84,18)}
+ // Chapter challengers use telegraphs with distinct safe zones.
+ if(j===4){
+ let flip=e.step%2?1:-1;
+ for(let z=-1;z<=1;z++){let h={x:clamp(p.x+115*p.dx+z*112,X,W-X),y:clamp(p.y+110*p.dy+z*flip*72,Y,H-Y)};
+ this.warn(e,h,78,18)}
+ if(e.step%2){for(let j of [-1,1])this.spawn(23,false,clamp(e.x+81*j,X,W-X),e.y)}
+ else this.radial(e,12,14,1,bad)
+ }
+ if(j===5){
+ if(e.step%2===1){this.ring(p,88,252,25);this.radial(e,10,14,8,{bad:true,v:155})}
+ else{e.prep=.91;e.dir=t;this.beam(e,t,43,24,.91,340);if(e.hp<e.max*.5)for(let s of [-1,1])this.beam(offset(e,t+pi/2,s*162),t,31,22,1.2,465)}
+ }
+ if(j===6){
+ for(let i=0;i<2;i++)this.beam(p,(e.step%2?0:pi/4)+i*pi/2,40,27,1.24);
+ if(e.step%2===0)this.radial(e,13,16,9,bad);else if(e.hp<e.max*.5)this.spawn(25,true)
+ }
+ if(j===7){
+ this.radial(e,13,19,14,{bad:true,v:168});
+ if(e.step%2){this.sink={x:p.x,y:p.y,t:1.45};this.traps.push({x:p.x,y:p.y,r:131,n:32,t:1.55,max:1.55});
+ if(e.hp<e.max*.5)for(let i=0;i<6;i++)this.warn(e,offset(p,i*pi/3,239),57,21)}
+ else{this.ring(p,105,283,28);this.spawn(26)}
+ }
+ }
+ }else if(k===7||k===8){
+ if(d<255)speed=d<147?-speed*.46:0;
+ if(e.act<=0&&d<546){e.act=k===8?3.15:2.52;
+ for(let j of k===8?[-.187,0,.187]:[0])this.fire(e,t+j,8+n*.57,k,{bad:true,v:154+n*2.7})}
+ }else if(k===23){t+=sin(e.uid+this.t*3)*.84;if(d<212)speed*=1.27}
+ else if(k===24){if(e.act<=0&&d<432){e.act=4.6;this.warn(e,p,72,13);speed=0}}
+ else if(k===25){if(d<351&&e.act<=0){e.dir=t;e.prep=.68;e.act=4.5;this.beam(e,t,21,18,.68,296)}}
+ else if(k===26){if(d<510&&e.act<=0){e.act=3.6;this.radial(e,6,14,3,{bad:true,v:145})}}
+ else if(k===9&&d<330&&e.act<=0){
+ e.act=3.56;e.prep=.55;e.dir=t;this.fxAt(e,'#f64a3b',4,.55,'line',offset(e,t,301))
+ }
+ if(e.prep>0){speed=0;e.prep-=dt;if(e.prep<=0)e.charge=.56}
+ if(e.charge>0){speed=554;e.charge-=dt;t=e.dir}
+ e.x=clamp(e.x+(cos(t)*speed+e.vx)*dt,X-13,W-X+13);
+ e.y=clamp(e.y+(sin(t)*speed+e.vy)*dt,Y-17,H-Y+17);e.vx*=max(0,1-7*dt);e.vy*=max(0,1-7*dt);
+ if(d<e.r+p.r+7&&p.dash>0){
+ if(!this.dashHit.has(e.uid)){this.dashHit.add(e.uid);this.dodge();if(this.who===3||this.evo(1)||this.has(34))this.hit(e,42+this.phase*17,6)}
+ }else if(d<p.r+e.r-3)this.hurt((e.boss?20+n*.45:9+n*.51)*(e.elite?1.31:1),e)
+ }
+ ring(a,inner,r,n){this.traps.push({x:a.x,y:a.y,r,inner,n,t:1.42,max:1.42})}
+ beam(a,phi,r,n,t,len=0){
+ let start=len?{x:a.x,y:a.y}:offset(a,phi,-1700),end=offset(a,phi,len||1700);
+ this.traps.push({...start,end,phi,r,n,t,max:t,len:len||3400})
+ }
+ warn(e,a,r,n){this.traps.push({x:a.x,y:a.y,r,n,t:1.12})}
+ update(dt,input){
+ if(this.view!=='play')return;
+ let p=this.p;this.sec+=dt;this.t+=dt;this.timer-=dt;this.overdrive-=dt;
+ if(this.sink?.t>0){let z=this.sink;z.t-=dt;if(dist(p,z)<355&&p.dash<=0){let a=angle(p,z),pull=min(84,dist(p,z)*4);p.x+=dt*pull*cos(a);p.y+=dt*pull*sin(a)}}
+ if(!this.grade){
+ if(!this.cache&&!this.found&&this.t>=8&&this.wave%2===0){
+ let a=rand()*tau,pt=offset(p,a,244);this.cache={x:clamp(pt.x,136,W-136),y:clamp(pt.y,128,H-128),t:11};this.notice('金果出现 · 靠近拾取')
+ }
+ if(this.cache){let z=this.cache;z.t-=dt;
+ if(dist(p,z)<47){this.found=true;this.finds++;this.gold+=9;this.shield(15);this.fxAt(z,'#ffeb78',115,.46);this.sound('power');this.notice('金果到手 · +9 金  +15 护盾');this.cache=null}
+ else if(z.t<=0){this.found=true;this.cache=null}}
+ }
+ this.shake=max(0,this.shake-26*dt);
+ if(this.jt>0){this.jt-=dt;if(this.jt<=0)this.jam=-1}
+ for(let k of ['ifr','dash','dcd','scd','rage','hit'])p[k]=max(0,p[k]-dt);
+ let norm=hyp(input.x,input.y);p.walk=norm>.06;
+ if(p.walk){p.dx=input.x/norm;p.dy=input.y/norm}
+ let v=this.speed*min(norm,1)*dt;
+ p.x=clamp(p.x+(p.dash>0?p.ax*818*dt:p.walk?p.dx*v:0),X,W-X);p.y=clamp(p.y+(p.dash>0?p.ay*818*dt:p.walk?p.dy*v:0),Y,H-Y);
+ this.rage(dt*(this.grade?3.52:1.32));
+ if(p.dash>0||this.bridge.trail>=0&&p.walk)this.tick('track',dt,.032,()=>this.fxAt(p,p.dash>0?'#abffff':['#ffcb48','#d392ff','#5dffc6'][this.bridge.trail],12,.23,'trail'));
+ this.spawnDelay-=dt;if(this.spawnDelay<=0){
+ this.spawnDelay=this.grade?1.61:max(.19,.62-this.wave*.018-this.t*.0035);
+ let more=this.grade?1:1+Number(this.wave>=5&&rand()<.52)+Number(this.wave>=12&&rand()<.54);
+ for(let j=0;j<more;j++)this.spawn()
+ }
+ if(this.mod===0&&(this.meteor-=dt)<=0){this.meteor=3.1;this.warn(null,p,105,24)}
+ if(this.mod===4&&(this.spiral-=dt)<=0){this.spiral=4.7;let e=this.boss||this.dense();if(e!==p)this.radial(e,12,17,14,{bad:true,v:172})}
+ if(!this.grade&&this.wave>=6&&this.diff>0){
+ this.hazard-=dt;
+ if(this.hazard<=0){
+ this.hazard=max(2.05,(this.diff===2?3.9:6.1)-this.wave*.081);
+ this.warn(null,p,93+min(35,this.wave),15+min(25,this.wave)*.59);
+ if(this.wave>=11)this.warn(null,offset(p,Math.atan2(p.dy,p.dx),148),84,18+min(25,this.wave)*.42)
+ }}
+ this.org.forEach(o=>this.weapon(o,dt));this.spec(dt);
+ for(let a of this.allies){
+ a.t-=dt;a.cd-=dt;a.a+=dt*1.72;
+ if(!a.still){let loc=offset(p,a.a,64+9*(a.k%4));a.x+=(loc.x-a.x)*dt*6.2;a.y+=(loc.y-a.y)*dt*6.2}
+ let e=this.closest(a,505);if(a.cd<=0&&e){
+ a.cd=a.k===13?.376:a.k===11?.8:.59;let k=a.k>=20?[0,1,7,3,8,8,7,6,10,3][a.id]:a.k,d=(a.k===11?27:a.k===13?17:16)*a.mul;
+ if(a.k===21)this.aura(e,76,8*a.mul,1,1.58,0,true);
+ else if(a.k===22)this.chain(a,3,d*.7,true);
+ else if(a.k===27){for(let j of this.en)if(dist(j,a)<169)this.hit(j,d*1.24,6,true);this.fxAt(a,'#92ffa9',169)}
+ else if(a.k===28)this.fire(a,angle(a,e),d,10,{ally:true,blast:81});
+ else if(a.k===26)this.fire(a,angle(a,e),d,7,{ally:true,bounce:3,seek:true});
+ else if(a.k===25)this.fire(a,angle(a,e),d,8,{ally:true,pierce:3});
+ else if(a.k===29)this.radial(a,2,d*.85,3,{ally:true,seek:true,t:1.87});
+ else{let t=angle(a,e);this.fire(a,t,d,k,{ally:true,seek:true,v:432});if(a.k===23)this.fire(a,t+.233,d*.73,k,{ally:true})}
+ }}
+ this.allies=this.allies.filter(a=>a.t>0);
+ for(let z of this.circles){
+ if(z.wait>0){z.wait-=dt;continue}
+ if(z.k===14)for(let e of this.en)if(!e.boss&&dist(e,z)<z.r){e.x+=(z.x-e.x)*dt*1.95;e.y+=(z.y-e.y)*dt*1.95}
+ if(z.k===12){this.blast(z,z.r,z.d,'#ffb42c',0,262);z.t=0;continue}
+ z.t-=dt;z.gap-=dt;
+ if(z.gap<=0){z.gap=.53;for(let e of this.en)if(dist(e,z)<e.r+z.r)this.hit(e,z.d,z.k,z.ally)}
+ }
+ this.circles=this.circles.filter(z=>z.t>0);
+ for(let q of this.shots){
+ q.t-=dt;if(q.t<=0)continue;
+ if(q.seek){let e=this.closest(q,590,q.seen);if(e){let a=angle(q,e)-q.theta;q.theta+=Math.atan2(sin(a),cos(a))*min(1,dt*10)}}
+ q.x+=cos(q.theta)*q.v*dt;q.y+=sin(q.theta)*q.v*dt;
+ if(q.x<6||q.x>W-6||q.y<6||q.y>H-6)q.t=0;
+ if(q.bad){if(dist(p,q)<p.r+q.r){q.t=0;if(p.dash>0)this.dodge();else this.hurt(q.d)}continue}
+ for(let e of this.en){
+ if(e.hp<=0||q.seen.includes(e.uid)||dist(q,e)>e.r+q.r)continue;
+ q.seen.push(e.uid);if(q.blast){if(q.ally){this.fxAt(e,inkFx[q.k],q.blast);for(let j of this.en)if(dist(j,e)<=q.blast+j.r)this.hit(j,q.d,q.k,true)}else this.blast(e,q.blast,q.d,inkFx[q.k],q.k);q.t=0;break}
+ this.hit(e,q.d,q.k,q.ally);this.fxAt(q,inkFx[q.k],14,.17,'dust');
+ if(q.pierce-->0)continue;
+ if(q.bounce>0){q.bounce--;let target=this.closest(q,333,q.seen);if(target){q.theta=angle(q,target);q.t=max(q.t,.66);break}}
+ q.t=0;break}
+ }
+ this.shots=this.shots.filter(q=>q.t>0);
+ for(let tr of this.traps){tr.t-=dt;if(tr.t<=0){let d=dist(p,tr);
+ if(tr.end){let along=clamp((p.x-tr.x)*cos(tr.phi)+(p.y-tr.y)*sin(tr.phi),0,tr.len);d=dist(p,offset(tr,tr.phi,along))}
+ if(d<tr.r+10&&(!tr.inner||d>tr.inner-10)){if(p.dash>0)this.dodge();else this.hurt(tr.n)}
+ if(tr.end)this.fxAt(tr,'#ff5955',tr.r,.41,'slash',tr.end);
+ else if(tr.inner)this.fx.push({...tr,t:.3,d:.3,k:'wave'});
+ else this.fxAt(tr,'#ff5955',tr.r,.34)}}
+ this.traps=this.traps.filter(o=>o.t>0);
+ this.en=this.en.filter(e=>e.hp>0);
+ for(let i=0;i<this.en.length;i++){let e=this.en[i];this.enemy(e,dt);
+ if(this.view!=='play')return;
+ for(let j=0;j<i;j++){let a=this.en[j],m=e.r+a.r-2,x=e.x-a.x,y=e.y-a.y,l=x*x+y*y;if(l>=m*m)continue;let r=Math.sqrt(l)||1,f=(m-r)/r*.41;if(!e.boss){e.x+=x*f;e.y+=y*f}if(!a.boss){a.x-=x*f;a.y-=y*f}}}
+ for(let o of this.drops){
+ o.age+=dt;let d=dist(o,p);
+ if(d<137+p.mag+(this.has(41)?140:0)||o.age>6.5||o.magnet){o.magnet=true;let f=min(1,dt*(9+260/(d+15)));o.x+=(p.x-o.x)*f;o.y+=(p.y-o.y)*f;if(d<24){if(!this.rush)this.xp+=o.amt;o.used=true;this.sound('collect')}}
+ }
+ this.drops=this.drops.filter(o=>!o.used);
+ for(let a of this.fx)a.t-=dt;this.fx=this.fx.filter(o=>o.t>0);
+ for(let a of this.texts){a.t-=dt;a.y-=dt*37}this.texts=this.texts.filter(o=>o.t>0);
+ if(this.view!=='play')return;
+ if(this.grade?this.boss.hp<=0:this.timer<=0){this.endWave();return}
+ if(!this.rush&&this.xp>=this.need)this.levels()
+ }
+ levels(){
+ while(this.xp>=this.need){this.xp-=this.need;this.level++;this.p.base+=3;this.heal(5);
+ if([5,10,15].includes(this.level))this.queue.push('evolve');
+ else this.queue.push('grow')}
+ this.advance()
+ }
+ endWave(){
+ this.jam=-1;if(!this.rush)this.xp+=this.drops.reduce((sum,o)=>sum+o.amt,0)+8;
+ 
+ let interest=min(this.has(57)?12:5,Math.floor(this.gold/(this.has(57)?5:10)))*(this.family(5)>=4?2:1);
+ let n=(12+(this.rush?28:0)+(this.graft(12)?9:0)+(this.has(70)&&this.dodged?8:0)+Math.floor(this.wave*.52)+Math.floor(this.wkills*.115)+(this.who===2?5:0)+(this.has(51)?4:0)+interest);
+ this.pays=Math.ceil(n*(1+Number(this.has(50))*.2+(this.family(5)>=2?.2:0)+(this.has(55)?.55:0)+(this.has(58)?.6:0)+(this.evo(13)?.14*this.phase:0)));
+ if(this.mod===0)this.pays+=16;
+ this.cleared=this.rush?this.round+1:this.wave;
+ if(this.endless)this.bridge.record?.(this.cleared,this.diff);
+ this.gold+=this.pays;this.heal(this.maxhp*(this.grade?.42:this.diff===0?.34:.19));
+ this.sound('win');if(this.grade)this.bridge.defeat?.(this.foe);let last=this.last;
+ if(this.rush&&!last){let prev=this.level;this.level=[7,10,12,15,17,19,21][this.round];this.p.base+=3*(this.level-prev);this.heal(12);
+ this.queue.push(this.level===10||this.level===15?'evolve':'grow')}
+ if(!last){while(this.xp>=this.need){this.xp-=this.need;this.level++;this.p.base+=3;this.heal(5);this.queue.push([5,10,15].includes(this.level)?'evolve':'grow')}}
+ if(this.grade)this.queue.push(this.tier>0?'legacy':'boss');
+ if(this.trial&&!last){this.queue.push('prism');this.trial=false}
+ if(this.grade&&!last)this.queue.push(this.rush&&this.round%2===0?'gene':'prism');else if(this.wave%2===0&&!last)this.queue.push('gene');
+ if(this.endless&&this.grade&&this.wave>=20)this.queue.push('anomaly');
+ if(this.rush?[0,3,5].includes(this.round):[3,7,12,17].includes(this.wave)||this.heat>0&&this.wave%5===2)this.queue.push('road');
+ this.queue.push(last?'win':'shop');this.advance()
+ }
+ advance(){
+ let next=this.queue.shift()||'play';
+ if(next==='launch'){this.start();return}
+ if(next==='win'){this.finish(true);return}
+ this.opts=[];this.pending=-1;
+ if(next==='grow')this.opts=drawN(ids(6));
+ if(next==='evolve')this.opts=this.route<0?[0,1,2]:[this.route];
+ if(next==='prism'||next==='gene'){this.free=1;this.prismatic=next==='prism';this.deal();next='gene'}
+ if(next==='road')this.opts=this.wave===3||this.rush&&this.round===0?[0,choice([1,3])]:drawN(ids(roads.length),2);
+ if(next==='pet')this.opts=this.pet<0?drawN(ids(mates.length).filter(i=>i!==this.who)):[this.pet,...drawN(ids(mates.length).filter(i=>i!==this.pet),2)];
+ if(next==='anomaly')this.opts=drawN(ids(anomalies.length).filter(i=>i!==this.mod));
+ if(next==='boss'||next==='legacy')this.opts=[0,1,2];
+ if(next==='shop'){this.rollShop();this.bridge.save('shop')}
+ this.go(next)
+ }
+ deal(){
+ let pool=ids(genes.length).filter(i=>!this.gen.includes(i)&&!this.opts.includes(i)&& (this.prismatic?rar(i)===2:rar(i)<2));
+ if(pool.length<3)pool=ids(genes.length).filter(i=>!this.gen.includes(i)&&(!this.prismatic||rar(i)===2));
+ let result=[];for(let j=0;j<3;j++){let t=this.prismatic?2:Number(rand()<min(.77,.29+this.wave*.021));
+ let valid=pool.filter(i=>rar(i)===t);if(!valid.length)valid=pool;
+ let a=valid.filter(i=>this.family(fam(i))||this.org.some(o=>parts[o.id][5]===fam(i)));
+ let v=choice(a.length&&rand()<.47?a:valid);result.push(v);pool.splice(pool.indexOf(v),1)}
+ this.opts=result
+ }
+ refreshGene(){let price=this.has(58)?0:2;if(this.free&&this.gold>=price){this.free--;this.gold-=price;this.deal();this.go('gene')}}
+ gainGene(i,replace=-1){
+ if(replace>=0)this.gen.splice(replace,1);
+ this.gen.push(i);
+ if(i===14&&this.pet<0){this.pet=0;this.petLv=1}
+ if(i===31||i===34)this.heal(i===31?32:55);
+ if(i===48){this.org.forEach(o=>o.star=min(4,o.star+1));this.fuse()}
+ if(i===62){if(this.pet<0){this.pet=roll(mates.length);this.petLv=1}else{this.petLv=min(3,this.petLv+1);this.gold+=15}}
+ if(i===67)this.shield(40);
+ if(i===52)this.gold+=22;if(i===54)this.quest=this.kills;
+ this.p.hp=min(this.maxhp,this.p.hp);this.bridge.discover(i);this.sound('power');this.advance()
+ }
+ choose(i){
+ let p=this.p,view=this.view;if(!this.opts?.includes(i))return;
+ if(view==='gene'){if(this.gen.length>=6){this.pending=i;this.go('replace');return}this.gainGene(i);return}
+ if(view==='grow'){if(i===0)p.atk+=.12;if(i===1){p.base+=15;this.heal(20)}if(i===2)p.rate+=.12;if(i===3){p.speed+=14;p.mag+=22}if(i===4){p.arm+=.05;this.shield(10)}if(i===5)p.haste*=.9}
+ if(view==='evolve'){this.route=i;this.phase++;this.heal(26);this.fxAt(p,'#ffea65',196,.68);this.sound('win');this.bridge.evolved()}
+ if(view==='gate'){this.foes[this.bossId]=i;this.wave++;this.start();return}
+ if(view==='boss'){
+ if(this.last){this.reward=i;this.bridge.unlock(i)}
+ else{let n=this.foe*3+i;this.grafts.push(n);if(n===7){p.base+=70;this.heal(70)}if(n===12)this.gold+=9}
+ }
+ if(view==='anomaly')this.mod=i;
+ if(view==='legacy'){if(i===0)p.atk+=.18;if(i===1){p.base+=26;this.heal(52)}if(i===2){p.rate+=.15;p.haste*=.95}}
+ if(view==='road'){
+ if(i===0)this.queue.unshift('pet');
+ if(i===1){this.gold+=22;this.extra+=2}
+ if(i===2){p.base+=12;this.heal(this.maxhp*.45)}
+ if(i===3){this.extra+=3;this.trial=true}
+ if(i===4)this.queue.unshift('gene');
+ if(i===6){p.hp=max(1,Math.ceil(p.hp*.7));this.queue.unshift('prism')}
+ if(i===7){p.speed*=1.08;this.shield(20);this.gold+=10}
+ if(i===8){let o=choice(this.org.filter(v=>v.star<4));if(o){o.star=min(4,o.star+2);this.fuse()}else this.gold+=35;this.extra+=2}
+ if(i===5){let o=choice(this.org.filter(v=>v.star<4));if(o){o.star++;this.fuse();}else this.gold+=30}
+ }
+ if(view==='pet'){this.petLv=this.pet===i?min(3,this.petLv+1):1;this.pet=i}
+ this.advance()
+ }
+ get fee(){return this.family(5)>=6?0:this.has(50)?1:2}
+ rollShop(){let pool=ids(15),a=this.org.filter(v=>v.star===1);if(a.length&&rand()<.61)pool.push(...a.map(v=>v.id),...a.map(v=>v.id));
+ let opt=drawN(pool,3).map((id,i)=>({id,star:i===2&&this.wave>5&&rand()<.47?2:1}));
+ if(this.heat>0){
+ let target=choice(this.org.filter(o=>o.star<4));if(target&&rand()<.7)opt[0]={id:target.id,star:target.star};
+ if(rand()<.55)opt[2].star=2+roll(2)
+ }
+ if(a.length&&this.wave===1)opt[0]={id:a[0].id,star:1};
+ opt.push({id:15+roll(4),star:1});
+ this.bag=opt.map(o=>({...o,cost:Math.ceil((o.id>=15?[6,11,12,10][o.id-15]:o.star===3?34:o.star===2?19:10)*(this.has(53)?.8:1))}))}
+ fuse(){
+ let again=true;while(again){again=false;for(let i=0;i<this.org.length;i++){let o=this.org[i],j=this.mergeIndex(o.id,o.star);if(j>=0&&j!==i){this.org[j].star++;this.org.splice(i,1);again=true;break}}}
+ }
+ mergeIndex(id,star){return this.org.findIndex(v=>v.id===id&&v.star===star&&v.star<4)}
+ buy(j){
+ let o=this.bag[j];if(!o||o.sold)return;
+ if(this.gold<o.cost){this.notice('金币不足');return}
+ if(o.id<15){
+ if(this.org.length>=6&&this.mergeIndex(o.id,o.star)<0){this.notice('器官已满，点下方器官出售');return}
+ let t={id:o.id,star:o.star,cd:0},idx=this.mergeIndex(t.id,t.star);
+ while(idx>=0){this.org.splice(idx,1);t.star++;idx=this.mergeIndex(t.id,t.star)}
+ this.org.push(t);this.notice(parts[t.id][0]+(t.star>o.star?' 合成 '+t.star+' 星':' 已装配'))
+ }else{if(o.id===15){if(this.p.hp===this.maxhp){this.notice('生命已满');return}this.heal(46)}if(o.id===16)this.p.atk+=.082;if(o.id===17){this.p.base+=13;this.heal(13)}if(o.id===18)this.p.rate+=.079}
+ o.sold=true;this.gold-=o.cost;this.sound('collect');this.shopUpdate()
+ }
+ sell(i){if(this.org.length<=1||!this.org[i])return;let [o]=this.org.splice(i,1);this.gold+=4*2**(o.star-1);
+ if(this.who===4){this.p.base+=5;this.heal(5)}this.shopUpdate()}
+ shopUpdate(){this.bridge.save('shop');this.go('shop')}
+ next(){if(this.view!=='shop')return;
+ if(this.rush){this.round++;this.wave=5*(1+Math.floor(this.round/2));this.start();return}
+ if((this.wave+1)%5===0){let j=this.bossId;this.opts=[j,j+4];this.go('gate');return}
+ this.wave++;this.start()
+ }
+ finish(win){this.bridge.finish(win);this.go(win?'won':'lost');this.sound(win?'win':'hurt')}
+ checkpoint(shop){
+ let out={};for(let k of ['who','diff','wave','endless','mod','cleared','rush','round','order','foes','finds','level','xp','gold','kills','sec','p','org','gen','grafts','route','phase','pet','petLv','extra','trial','quest','pays','bag','discovery','wkills'])out[k]=this[k];
+ return {...out,stage:shop?'shop':'entry'}
+ }
+}
+if(typeof module!=='undefined')module.exports=Run
