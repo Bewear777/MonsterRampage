@@ -9,6 +9,21 @@ const T=window.THREE,sy=.72,cy=Math.sqrt(1-sy*sy);
 let w=0,h=0,zoom=1,dpr=1,left=0,up=0,gl,scene,cam,unit,geos=[],pools={},counts={},self=null,signature='',failed=false,fieldMap=null,resized=false;
 let cachedBiome=-1,baseZoom=1,focusRun=null,focusWave=null,focusT=0,cx=0,cyTop=0;
 let safeL=0,safeR=0,safeT=0,safeB=0;
+let slow=0,light=false;
+// Evaluate consecutive *presented* frames, outside simulation substeps.
+// Ignore tab changes and occasional stalls. The fallback lasts until reload,
+// so a busy wave cannot cause repeated swaps between two renderers.
+function frameBudget(ms){
+ if(!gl||failed||document.hidden||ms<=0)return;
+ slow=clamp(slow+(ms>210?6:ms>55?1:-2),0,18);
+ if(slow<18)return;
+ slow=0;
+ if(!light&&ms<=210){light=true;resized=true;return}
+ failed=true;canvas.style.visibility='hidden';
+ scene.traverse(o=>o.geometry?.dispose());unit.dispose();
+ gl.dispose();canvas.width=canvas.height=1;gl=null;
+ scene=null;self=null;pools={};geos=[];unit=null;cam=null
+}
 const prefersQuiet=matchMedia('(prefers-reduced-motion: reduce)');
 function compile(g){
  let attrs={position:[],normal:[],color:[]},idx=[],shift=0,pt=new T.Vector3,iv=new T.Matrix3;
@@ -22,12 +37,12 @@ function compile(g){
 }
 function rig(root){
  let out=new T.Group;root.updateMatrixWorld(true);
- let joints=[];root.traverse(o=>{if(o.isGroup&&['wing','arm','leg','tail'].includes(o.name))joints.push(o)});
+ let joints=[];root.traverse(o=>{if(o.isGroup&&(['wing','arm','leg','tail'].includes(o.name)||o.name.startsWith('organ:')))joints.push(o)});
  for(let bone of joints){
  let part=new T.Mesh;let q=bone.quaternion.clone(),pos=bone.position.clone(),sc=bone.scale.clone();
  bone.removeFromParent();bone.position.set(0,0,0);bone.quaternion.identity();bone.scale.setScalar(1);
  part.geometry=compile(bone);part.material=unit;part.position.copy(pos);part.quaternion.copy(q);part.scale.copy(sc);part.name=bone.name;
- part.userData={x:part.rotation.x,y:part.rotation.y,z:part.rotation.z,s:pos.x<0?-1:1};out.add(part)
+ part.userData={slot:bone.name.startsWith('organ:')?Number(bone.name.split(':')[1]):-1,base:pos,x:part.rotation.x,y:part.rotation.y,z:part.rotation.z,s:pos.x<0?-1:1};out.add(part)
  }
  out.add(new T.Mesh(compile(root),unit));return out
 }
@@ -108,7 +123,7 @@ function setCamera(g){
  left=cx+(rand()-.5)*sh;up=cyTop+(rand()-.5)*sh;
  for(let c of [ctx,fx]){c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,c.canvas.width,c.canvas.height);c.setTransform(dpr*zoom,0,0,dpr*zoom,-left*dpr*zoom,-up*dpr*zoom);c.lineCap='round';c.lineJoin='round'}
  if(gl&&!failed){
- if(resized){gl.setPixelRatio(min(1.58,dpr));gl.setSize(w,h,false);resized=false}
+ if(resized){gl.setPixelRatio(light?1:min(1.58,dpr));gl.setSize(w,h,false);resized=false}
  cam.left=-vx/2;cam.right=vx/2;cam.bottom=-vy/2;cam.top=vy/2;cam.updateProjectionMatrix();cam.position.set(left+vx/2,sy*2400,(up+vy/2)/sy+cy*2400);
  cam.lookAt(left+vx/2,0,(up+vy/2)/sy);
  for(let k in pools)for(let it of pools[k])it.visible=false;counts={}
@@ -139,8 +154,8 @@ function drawEntity(g,a,id,r,role=0){
  if(a.boss&&a.guard>0)circle(fx,a.x,a.y-r*.89,r*1.22,'#ffb11a24','#ffe080',3.3);
  if(!gl||failed){
  let v=hero?g.route:-1,img=sprite(id,v),s=r*(hero?2.74:2.53),f=hero?p.dx:p.x-a.x;
- if(img.naturalWidth){ctx.save();ctx.translate(a.x+lunge*6,a.y-bob+(!hero&&a.id===5?r*.35:0));ctx.rotate(j*.044+flinch*.12+lunge*.12);ctx.scale(f<-.1?-1:1,1-flinch*.09);ctx.drawImage(img,-s/2,-s*(a.boss?.838:.937),s,s);ctx.restore()}
- if(hero)Models.overlay(fx,g,r,bob,j);
+ if(img.naturalWidth){ctx.save();ctx.translate(a.x+lunge*6,a.y-bob+(!hero&&a.id===5?r*.35:0));ctx.rotate(j*.044+flinch*.12+lunge*.12);ctx.scale(f<-.1?-1:1,1-flinch*.09);if(hero)Models.harness(ctx,g,r);ctx.drawImage(img,-s/2,-s*(a.boss?.838:.937),s,s);ctx.restore()}
+ if(hero)Models.overlay(fx,g,r,bob,j,flinch,lunge);
  return
  }
  let mesh;
@@ -150,6 +165,14 @@ function drawEntity(g,a,id,r,role=0){
  if(self){scene.remove(self);self.traverse(o=>o.geometry?.dispose())}
  self=rig(Models.build(id,g.route,g.phase,g.org,false,g));signature=sig;scene.add(self)}
  mesh=self;for(let b of mesh.children){let b0=b.userData;if(b.name==='wing')b.rotation.y=b0.y+b0.s*sin(t*7.7)*.38;
+ if(b0.slot>=0){
+  let age=t-(g.pulses[b0.slot]??-1),kick=age<.24?sin(pi*age/.24):0;
+  const id=g.org[b0.slot].id,close=id===5||id===6||id===10;
+  b.rotation.x=b0.x+kick*(close?-.64:.32);
+  b.rotation.z=b0.z+kick*b0.s*(close?.45:-.13);
+  b.position.z=b0.base.z+kick*(close?.24:-.12);
+  b.position.y=b0.base.y+kick*.12
+ }
  if(b.name==='leg')b.rotation.x=b0.x+j*b0.s*.586;
  if(b.name==='arm')b.rotation.x=b0.x-j*b0.s*.56-attack*1.04;
  if(b.name==='tail')b.rotation.y=b0.y+sin(t*6)*.24}
@@ -313,5 +336,5 @@ function render(g){
  if(p.rage>0){let aura=fx.createRadialGradient(p.x,p.y,110,p.x,p.y,max(w,h)/zoom*.65);aura.addColorStop(0,'#ff853000');aura.addColorStop(1,'#ff834538');fx.fillStyle=aura;fx.fillRect(left,up,w/zoom,h/zoom)}
  if(g.boss){let b=g.boss;if(b.x<left+20||b.x>left+w/zoom-20||b.y<up||b.y>up+h/zoom){let a=angle(p,b),r=min(w/zoom,h/zoom)*.38,x=clamp(p.x+cos(a)*r,left+19,left+w/zoom-19),y=clamp(p.y+sin(a)*r,up+72,up+h/zoom-40);circle(fx,x,y,18,'#602527','#ffce46',2);label(fx,'王',x,y+5,'#fff8cd',14)}}
 }
-return {render,start,change,view:()=>({left,up,zoom,width:w/zoom,height:h/zoom}),mode:()=>failed?'兼容':'3D'}
+return {render,start,change,frameBudget,view:()=>({left,up,zoom,width:w/zoom,height:h/zoom}),mode:()=>failed?'兼容':'3D'}
 })();

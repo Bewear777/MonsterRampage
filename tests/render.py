@@ -1,0 +1,55 @@
+"""Changes in actual battle pixels for all forms, using the offline file.
+Only manual renders are issued. Auto switching stays out of this renderer test."""
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+import os
+
+with sync_playwright() as pw:
+    args=['--disable-webgl'] if os.getenv('NO_WEBGL') else ['--enable-unsafe-swiftshader']
+    b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=args)
+    p=b.new_page(viewport={'width':844,'height':390},is_mobile=True,has_touch=True)
+    errors=[]
+    p.on("pageerror",lambda err: errors.append(str(err)))
+    p.goto((Path(__file__).resolve().parents[1]/'MonsterRampage-offline.html').as_uri())
+    p.evaluate("""async()=>{
+      profile.audio=false;start();cancelAnimationFrame(anim);
+      await Promise.all(ids(10).flatMap(i=>[-1,0,1,2].map(r=>sprite(beastId(i),r).decode())));
+      window.probe=(who,route)=>{
+        const g=game=new Run(who,1,bridge);g.start();cancelAnimationFrame(anim);
+        g.route=route;g.phase=route<0?0:3;g.en=[];g.allies=[];g.org=[];
+        function frame(){
+          paint.render(g);
+          let c=document.createElement('canvas'),q=c.getContext('2d',{willReadFrequently:true});
+          c.width=180;c.height=160;
+          let v=paint.view(),x=(g.p.x-v.left)*v.zoom-90,y=(g.p.y-v.up)*v.zoom-118;
+          for(let id of ['ground','models','effects']) {
+            if(id==='models'&&paint.mode()!=='3D')continue;
+            let src=el(id);
+            q.drawImage(src,0,0,src.width,src.height,-x,-y,innerWidth,innerHeight)
+          }
+          return new Uint32Array(q.getImageData(0,0,180,160).data.buffer)
+        }
+        const bare=frame();
+        return [false,true].map(same=>{
+          g.org=ids(6).map(i=>({id:same?(who*4+route+1)%15:(i+who)%15,star:same?4:i%4+1,cd:0}));
+          const full=frame();let count=0;
+          for(let j=0;j<full.length;j++)if(bare[j]!==full[j])count++;
+          return count
+        })
+      }
+    }""")
+    mode=p.evaluate("paint.mode()")
+    assert mode==('兼容' if os.getenv('NO_WEBGL') else '3D'),mode
+    samples=[]
+    for i in range(10):
+        for r in range(-1,3):
+            changed=p.evaluate("a=>probe(...a)",[i,r])
+            assert min(changed)>400,(i,r,mode,changed)
+            samples.extend(changed)
+        print(i,end=' ',flush=True)
+    # Simulate a prolonged stall, then check that the complete 2D path renders.
+    p.evaluate("()=>{for(let i=0;i<3;i++) paint.frameBudget(250);paint.render(game)}")
+    assert p.evaluate('paint.mode()')=='兼容'
+    assert not errors,errors[:3]
+    print('PASS',mode,len(samples),'mixed and duplicate loadouts, minimum changed pixels',min(samples))
+    b.close()

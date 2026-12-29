@@ -1,0 +1,400 @@
+{
+ "mode": 0,
+ "diff": 1,
+ "who": 6,
+ "audio": false,
+ "book": [
+  2,
+  4,
+  9
+ ],
+ "ev": [
+  3,
+  11
+ ],
+ "hunted": [
+  0,
+  4
+ ],
+ "best": 17,
+ "loopBest": [
+  10,
+  34,
+  20
+ ],
+ "wins": 2,
+ "raidBest": 6,
+ "trail": 0,
+ "unlocked": [
+  0
+ ],
+ "run": {
+  "who": 6,
+  "diff": 1,
+  "wave": 8,
+  "endless": false,
+  "mod": -1,
+  "cleared": 0,
+  "rush": false,
+  "round": 0,
+  "order": [],
+  "foes": [
+   0,
+   1,
+   2,
+   3
+  ],
+  "finds": 0,
+  "level": 9,
+  "xp": 0,
+  "gold": 47,
+  "kills": 0,
+  "sec": 0,
+  "p": {
+   "x": 710,
+   "y": 442,
+   "hp": 98,
+   "base": 98,
+   "shield": 0,
+   "speed": 241,
+   "r": 19,
+   "dx": 1,
+   "dy": 0,
+   "walk": false,
+   "ifr": 0,
+   "dash": 0,
+   "dcd": 0,
+   "scd": 0,
+   "fury": 0,
+   "rage": 0,
+   "hit": 0,
+   "atk": 0,
+   "rate": 0,
+   "arm": 0,
+   "mag": 0,
+   "haste": 1
+  },
+  "org": [
+   {
+    "id": 2,
+    "star": 1,
+    "cd": 0
+   },
+   {
+    "id": 4,
+    "star": 2,
+    "cd": 0
+   },
+   {
+    "id": 7,
+    "star": 3,
+    "cd": 0
+   },
+   {
+    "id": 3,
+    "star": 4,
+    "cd": 0
+   },
+   {
+    "id": 6,
+    "star": 1,
+    "cd": 0
+   },
+   {
+    "id": 11,
+    "star": 2,
+    "cd": 0
+   }
+  ],
+  "gen": [
+   6,
+   31,
+   57
+  ],
+  "grafts": [
+   6,
+   14
+  ],
+  "route": 0,
+  "phase": 1,
+  "pet": 5,
+  "petLv": 2,
+  "extra": 0,
+  "trial": false,
+  "quest": -1,
+  "pays": 0,
+  "bag": [
+   {
+    "id": 6,
+    "star": 1,
+    "cost": 10
+   },
+   {
+    "id": 10,
+    "star": 1,
+    "cost": 10
+   },
+   {
+    "id": 7,
+    "star": 2,
+    "cost": 19
+   },
+   {
+    "id": 17,
+    "star": 1,
+    "cost": 12
+   }
+  ],
+  "discovery": [],
+  "stage": "shop"
+ },
+ "runRaid": {
+  "who": 3,
+  "diff": 1,
+  "wave": 10,
+  "endless": false,
+  "mod": -1,
+  "cleared": 0,
+  "rush": true,
+  "round": 3,
+  "order": [
+   4,
+   0,
+   1,
+   5,
+   2,
+   6,
+   7,
+   3
+  ],
+  "foes": [
+   0,
+   1,
+   2,
+   3
+  ],
+  "finds": 0,
+  "level": 12,
+  "xp": 0,
+  "gold": 47,
+  "kills": 0,
+  "sec": 0,
+  "p": {
+   "x": 710,
+   "y": 442,
+   "hp": 106,
+   "base": 106,
+   "shield": 0,
+   "speed": 231,
+   "r": 19,
+   "dx": 1,
+   "dy": 0,
+   "walk": false,
+   "ifr": 0,
+   "dash": 0,
+   "dcd": 0,
+   "scd": 0,
+   "fury": 0,
+   "rage": 0,
+   "hit": 0,
+   "atk": 0,
+   "rate": 0,
+   "arm": 0,
+   "mag": 0,
+   "haste": 1
+  },
+  "org": [
+   {
+    "id": 2,
+    "star": 1,
+    "cd": 0
+   },
+   {
+    "id": 4,
+    "star": 2,
+    "cd": 0
+   },
+   {
+    "id": 7,
+    "star": 3,
+    "cd": 0
+   },
+   {
+    "id": 3,
+    "star": 4,
+    "cd": 0
+   },
+   {
+    "id": 6,
+    "star": 1,
+    "cd": 0
+   },
+   {
+    "id": 11,
+    "star": 2,
+    "cd": 0
+   }
+  ],
+  "gen": [
+   6,
+   31,
+   57
+  ],
+  "grafts": [
+   6,
+   14
+  ],
+  "route": 1,
+  "phase": 2,
+  "pet": 5,
+  "petLv": 2,
+  "extra": 0,
+  "trial": false,
+  "quest": -1,
+  "pays": 0,
+  "bag": [
+   {
+    "id": 11,
+    "star": 1,
+    "cost": 10
+   },
+   {
+    "id": 14,
+    "star": 1,
+    "cost": 10
+   },
+   {
+    "id": 5,
+    "star": 1,
+    "cost": 10
+   },
+   {
+    "id": 17,
+    "star": 1,
+    "cost": 12
+   }
+  ],
+  "discovery": [],
+  "stage": "entry"
+ },
+ "runLoop": {
+  "who": 7,
+  "diff": 1,
+  "wave": 31,
+  "endless": true,
+  "mod": 1,
+  "cleared": 0,
+  "rush": false,
+  "round": 0,
+  "order": [],
+  "foes": [
+   0,
+   1,
+   2,
+   3
+  ],
+  "finds": 0,
+  "level": 24,
+  "xp": 0,
+  "gold": 47,
+  "kills": 0,
+  "sec": 0,
+  "p": {
+   "x": 710,
+   "y": 442,
+   "hp": 153,
+   "base": 153,
+   "shield": 0,
+   "speed": 180,
+   "r": 19,
+   "dx": 1,
+   "dy": 0,
+   "walk": false,
+   "ifr": 0,
+   "dash": 0,
+   "dcd": 0,
+   "scd": 0,
+   "fury": 0,
+   "rage": 0,
+   "hit": 0,
+   "atk": 0,
+   "rate": 0,
+   "arm": 0,
+   "mag": 0,
+   "haste": 1
+  },
+  "org": [
+   {
+    "id": 2,
+    "star": 1,
+    "cd": 0
+   },
+   {
+    "id": 4,
+    "star": 2,
+    "cd": 0
+   },
+   {
+    "id": 7,
+    "star": 3,
+    "cd": 0
+   },
+   {
+    "id": 3,
+    "star": 4,
+    "cd": 0
+   },
+   {
+    "id": 6,
+    "star": 1,
+    "cd": 0
+   },
+   {
+    "id": 11,
+    "star": 2,
+    "cd": 0
+   }
+  ],
+  "gen": [
+   6,
+   31,
+   57
+  ],
+  "grafts": [
+   6,
+   14
+  ],
+  "route": 2,
+  "phase": 3,
+  "pet": 5,
+  "petLv": 2,
+  "extra": 0,
+  "trial": false,
+  "quest": -1,
+  "pays": 0,
+  "bag": [
+   {
+    "id": 4,
+    "star": 2,
+    "cost": 19
+   },
+   {
+    "id": 11,
+    "star": 1,
+    "cost": 10
+   },
+   {
+    "id": 13,
+    "star": 3,
+    "cost": 34
+   },
+   {
+    "id": 17,
+    "star": 1,
+    "cost": 12
+   }
+  ],
+  "discovery": [],
+  "stage": "entry"
+ }
+}

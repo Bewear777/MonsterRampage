@@ -180,8 +180,8 @@ function cannon(p,x,y,z,a=1){
  cone(g,coal,0,0,0,.259,.75,0,0,.85);cone(g,0x596884,0,.284,0,.284,.221,0,0,1);
  tor(g,gold,0,.381,0,.238,.052,Pi/2);oval(g,0x171731,0,.41,0,.185,.021,.185);oval(g,teal,0,.424,0,.101,.017,.101)
 }
-// Each socket has a distinct anchor. Parts bake into the existing body batch,
-// never a draw call per ornament. Spark count and rim colour show star level.
+// Each socket has a distinct anchor. Each assembly bakes into one joint,
+// independent of its ornament count. Spark count and rim colour show star level.
 function mount(p,k,i,level=1){
  const s=i%2?1:-1,row=i>>1;
  const [x,y,z]=[[1.48,1.48,.88],[1.14,.43,.91],[1.35,2.57,.52]][row];
@@ -190,7 +190,7 @@ function mount(p,k,i,level=1){
  const rim=[0,0xffac5b,0x82e6ff,0xffd12f,0xeb87ff][level],a=.87+.064*level;
  g.scale.set(s*a,a,a);
  // Curved harness to the shoulder, wrist or ear.
- sweep(g,coal,[[-.973,row===2?-.55:row?0:-.32,-.66,.079],[-.461,row===2?-.18:-.124,-.325,.082],[0,-.111,-.18,.124]]);
+ sweep(g,coal,[[-.973,row===2?-.55:row?0:-.32,-.66,.079],[-.461,row===2?-.18:-.124,-.325,.082],[0,-.111,-.18,.124]]).name='harness';
  oval(g,rim,-.298,-.122,-.207,.102);
  switch(k){
  case 0: // Fire bellows
@@ -541,7 +541,10 @@ const portraitWidth=5.34,portraitTop=3.74;
 let portrait,layer;
 function bake(g,key,gearOnly){
  const canvas=document.createElement('canvas'),width=canvas.width=gearOnly?216:360,height=canvas.height=width*5/6;
- const ctx=canvas.getContext('2d'),image=ctx.createImageData(width,height),pixels=image.data;
+ const ctx=canvas.getContext('2d'),image=ctx.createImageData(width,height);
+ const back=gearOnly?document.createElement('canvas'):null;
+ if(back){back.width=width;back.height=height}
+ const straps=back&&ctx.createImageData(width,height);
  const depth=new Float32Array(width*height).fill(-Infinity),s=width/portraitWidth;
  const id=beastId(g.who),model=gearOnly?new T.Group():build(id,g.route,g.phase,g.org,false,g);
  if(gearOnly){high=false;equip(model,id,g.org,g)}
@@ -550,6 +553,7 @@ function bake(g,key,gearOnly){
  let verts=new Float32Array(0);
  model.traverse(o=>{
   if(!o.isMesh)return;
+  const pixels=straps&&o.name==='harness'?straps.data:image.data;
   const geo=o.geometry,c=o.material.color,idx=geo.index?.array,{position,normal:ns}=geo.attributes;
   normal.getNormalMatrix(o.matrixWorld);
   const count=position.count;
@@ -584,7 +588,8 @@ function bake(g,key,gearOnly){
   }
  });
  ctx.putImageData(image,0,0);
- return {canvas,key}
+ if(back)back.getContext('2d').putImageData(straps,0,0);
+ return {canvas,key,back}
 }
 function preview(canvas,g){
  if(!canvas)return;
@@ -594,15 +599,22 @@ function preview(canvas,g){
  ctx.clearRect(0,0,canvas.width,canvas.height);
  ctx.drawImage(portrait.canvas,0,0,canvas.width,canvas.height)
 }
-function overlay(ctx,g,r,bob,j){
+function attachments(ctx,g,r,back){
  const key=signature(g);
  if(layer?.key!==key)layer=bake(g,key,true);
  let s=.789*r,w=portraitWidth*s;
- ctx.save();ctx.translate(g.p.x,g.p.y-bob);ctx.rotate(j*.044);ctx.scale(g.p.dx<-.1?-1:1,1);
- ctx.drawImage(layer.canvas,-w/2,-portraitTop*s-r*.1,w,w*5/6);
+ ctx.drawImage(back?layer.back:layer.canvas,-w/2,-portraitTop*s-r*.1,w,w*5/6)
+}
+// Place only the supports behind the original sprite, never across its face.
+function harness(ctx,g,r){attachments(ctx,g,r,true)}
+function overlay(ctx,g,r,bob,j,flinch=0,lunge=0){
+ ctx.save();ctx.translate(g.p.x+lunge*6,g.p.y-bob);
+ ctx.rotate(j*.044+flinch*.12+lunge*.12);
+ ctx.scale(g.p.dx<-.1?-1:1,1-flinch*.09);
+ attachments(ctx,g,r,false);
  ctx.restore()
 }
 
-return {build,mount,signature,preview,overlay}
+return {build,mount,signature,preview,harness,overlay}
 })();
 if(typeof module!=='undefined')module.exports=Models;

@@ -4,7 +4,7 @@ const Encounters=(()=>{
   chest:{name:'蜜蜡宝箱',color:'#ffe27a',hold:0,hint:'靠近打开'},
   spring:{name:'薄荷泉眼',color:'#89ffcc',hold:.65,hint:'停步回复'},
   nest:{name:'彩壳孵化巢',color:'#f5caff',hold:.65,hint:'停步孵化'},
-  duel:{name:'挑战旗',color:'#ffad89',hold:1,hint:'停步召精英'}
+  duel:{name:'挑战旗',color:'#ffad89',hold:1,hint:'停 1 秒召精英'}
  };
  const gifts={
   heart:{name:'糖心',color:'#ffa9ba'},
@@ -229,13 +229,15 @@ const Encounters=(()=>{
    poly(c,p,gold,ink,2.5);glint(c,0,0,8)
   }
  }
- function chip(c,x,y,scale,text,color,size=15){
+ function chip(c,x,y,scale,text,color,size=15,progress=0){
   c.save();c.translate(x,y);c.scale(scale,scale);
   c.textAlign='center';c.textBaseline='middle';
   c.font='900 '+size+'px system-ui,"Noto Sans CJK SC",sans-serif';
   let half=c.measureText(text).width*.5+9;
   box(c,-half,-size*.5-5,half*2,size+10,10,'#202229ed',color,1.8);
-  c.fillStyle=color;c.fillText(text,0,.7);c.restore()
+  c.fillStyle=color;c.fillText(text,0,.7);
+  if(progress>0)box(c,-half+6,size*.5+1,(half*2-12)*progress,4,2,'#ffeb83','');
+  c.restore()
  }
  function gauge(c,x,y,r,f,color,width){
   c.beginPath();c.arc(x,y,r,-pi/2,-pi/2+tau*clamp(f,0,1));
@@ -258,7 +260,9 @@ const Encounters=(()=>{
     poly(fx,[12,0,-3,-9,0,0,-3,9],color,ink,2.1);fx.restore()
    }else{
     if(near&&y>bottom)y=min(z.y,p.y)-110*scale;
-    chip(fx,x,clamp(y,top,bottom),scale,text+' '+Math.ceil(secs)+'s',secs<3?'#ffc2a3':color)
+    if(!near&&y<top&&z.y<top+51*scale)y=z.y+48*scale;
+    chip(fx,x,clamp(y,top,bottom),scale,text+(near?' · 余':' ')+Math.ceil(secs)+'s',
+     secs<3?'#ffc2a3':color,15,near&&z.progress>0?z.progress/sites[z.kind].hold:0)
    }
   }
   c.save();fx.save();
@@ -287,12 +291,12 @@ const Encounters=(()=>{
     c.save();c.translate(s.x,s.y-10+rise);c.scale(scale,scale);
     icon(c,s.kind);glint(c,22,-18,5+rise);glint(c,-24,0,3-rise);c.restore();
     if(s.progress>0){
-     gauge(fx,s.x,s.y,43,1,'#41231da8',7);
-     gauge(fx,s.x,s.y,43,s.progress/def.hold,'#fff6ab',5)
+     gauge(c,s.x,s.y,43,1,'#41231da8',7);
+     gauge(c,s.x,s.y,43,s.progress/def.hold,'#fff6ab',5)
     }
    }
    const near=d<156;
-   tag(s,near?def.hint:def.name,s.t,color,near?max(s.y+56,p.y+31)+12*scale:s.y-47*scale-12,near)
+   tag(s,near?def.hint:def.name,s.t,color,near?max(s.y+56,p.y+(field.power>0?57:31)*scale)+12*scale:s.y-47*scale-12,near)
   }
   if(hunt){
    const e=hunt.target,color=sites.duel.color;

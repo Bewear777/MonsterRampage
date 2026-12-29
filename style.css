@@ -527,7 +527,7 @@ body.touch .action b{font-size:.87em}
  #panel .line b{display:none}
 }
 @media(orientation:landscape) and (max-height:370px){
- #panel{font-size:10.5px;line-height:1.24;gap:.31em;padding:.65em 1em .77em}
+ #panel{width:min(43%,84vh);max-height:calc(100% - 24px);font-size:10.5px;line-height:1.24;gap:.31em;padding:.65em 1em .77em}
  #panel .evgrid i{height:2.9em}
  #panel .seg button{min-height:24px}
  #panel .actions button{min-height:29px}

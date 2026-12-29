@@ -69,7 +69,7 @@ class Run{
  start(){
  this.bridge.save();this.clear();
  this.field=new Encounters();this.terrain=new Terrain(this.bossId);
- this.swing=0;this.nextArc=0;this.nextBloom=0;this.evading=0;this.cast=0;
+ this.pulses=[];this.swing=0;this.nextArc=0;this.nextBloom=0;this.evading=0;this.cast=0;
  this.overdrive=0;this.sink=null;this.garden=null;this.shower=0;this.dodged=false;this.cache=null;this.found=false;this.t=0;this.limit=(30+(this.wave%5)*2)*(this.has(58)?.8:1);
  this.timer=this.grade?60:this.limit;this.wkills=0;this.combo=0;this.hits=0;this.bites=0;this.mateHits=0;this.split=0;this.lastHunt=0;this.spawnDelay=.18;this.revives=(this.has(38)?1:0)+(this.family(3)>=6?1:0)+(this.family(2)>=6?1:0);
  Object.assign(this.p,{x:this.grade?W/2-132:W/2,y:this.grade?H/2+68:H/2,ifr:1.55,dash:0,dcd:0,scd:0,rage:this.has(43)?5:0,walk:false,hit:0,r:this.has(34)?23:19});
@@ -80,7 +80,10 @@ class Run{
  this.hazard=6.7;this.meteor=3;this.spiral=4.2;
  if(this.mod===5)for(let i=0;i<2;i++)this.ally(this.who,999,3,2.26);
  for(let i=0;i<this.extra+(this.mod===1?3:0)+min(5,Math.floor(this.tier/2))+(this.has(55)?1:0)+(this.wave%3===0?1:0);i++)this.spawn(null,true);this.extra=0;
- this.org.forEach(o=>{if([3,11].includes(o.id))for(let k=0;k<1+Number(this.has(16));k++)this.ally(o.id===3?3:4,999,o.id,Math.pow(1.64,o.star-1))});
+ this.org.forEach((o,slot)=>{
+ if([3,11].includes(o.id))for(let k=0;k<1+Number(this.has(16));k++)
+ this.ally(o.id===3?3:4,999,o.id,Math.pow(1.64,o.star-1),null,slot)
+ });
  if(this.graft(14))for(let j=0;j<2;j++)this.ally(23,999,11,1.23);
  if(this.pet>=0)this.ally(this.pet,999,20+this.pet,1+(this.petLv-1)*.52);
  for(let i=0;i<Number(this.has(10))+Number(this.has(15))+Number(this.has(16))+(this.graft(2)?2:0)+(this.family(1)>=4?2:0);i++)this.ally(this.graft(2)?4:this.who,999,3,.83);
@@ -208,7 +211,7 @@ class Run{
  seekers(n,d,k){this.radial(this.p,n,d,k,{seek:true,v:373,ally:true,t:2.1})}
  aura(pos,r,d,k=1,time=3,wait=0,ally=false){this.circles.push({x:pos.x,y:pos.y,r,d,k,t:time,wait,gap:0,ally})}
  chain(pos,n,d,ally=false){let seen=[],a=pos;for(let j=0;j<n;j++){let e=this.closest(a,j?250:448,seen);if(!e)break;this.fxAt(a,'#91fbff',3,.24,'bolt',e);seen.push(e.uid);this.hit(e,d,7,ally);a=e}}
- ally(id,t,k=3,mul=1,pos=null){if(this.allies.length>=22)return;let a=rand()*tau;this.allies.push({id,t,k,mul,a,...(pos||offset(this.p,a,65)),cd:.1,still:!!pos})}
+ ally(id,t,k=3,mul=1,pos=null,slot=-1){if(this.allies.length>=22)return;let a=rand()*tau;this.allies.push({id,t,k,mul,a,slot,...(pos||offset(this.p,a,65)),cd:.1,still:!!pos})}
  turret(pos,t=6,mul=1){this.ally(2,t,13,mul,{x:pos.x,y:pos.y})}
  dash(){
  let p=this.p;if(this.view!=='play'||p.dcd>0)return;
@@ -250,12 +253,18 @@ class Run{
  if(this.has(69))this.org.forEach(o=>o.cd=0);
  if(this.has(13))this.ally(3,7);if(this.has(36))this.shield(22);if(this.graft(3))this.purge()
  }
- weapon(o,dt){
+ // A shared pose may play at most once per beat. Each actual socket
+ // animates independently, including attacks from the two hatchling types.
+ attackPose(slot,k,theta){
+ this.pulses[slot]=this.t;
+ if(this.swing<.08){this.swing=.24;this.strike=theta;this.weaponKind=k}
+ }
+ weapon(o,dt,slot){
  let k=o.id,p=this.p,close=[0,5,6,10].includes(k),m=this.has(20)&&close?1.25:1,
  range=([174,404,492,0,490,123,137,460,469,345,169,0,337,540,435][k]||0)*m;
  o.cd-=dt*this.rate();if(o.cd>0||!range)return;
  let e=this.closest(p,range+12);if(!e)return;let a=angle(p,e),power=Math.pow(1.64,o.star-1)*(this.has(48)&&parts[k][5]===4?1.35:1),d=parts[k][3]*power*(this.has(20)&&close?1.45:1);
- if(this.swing<.08){this.swing=.24;this.strike=a;this.weaponKind=k}
+ this.attackPose(slot,k,a)
  if(k===0)this.terrain.trigger(this,offset(p,a,min(90,dist(e,p))),false);
  o.cd=parts[k][2];let shoot=(t,opts={})=>{if(this.has(47))for(let j of [-1,1])this.fire(p,t+.081*j,d*.8,k,opts);else this.fire(p,t,d,k,opts)};
  if(k===0){this.fxAt(p,inkFx[0],range,.29,'fan',{x:e.x,y:e.y});for(let j of this.en)if(dist(j,p)<=range+j.r&&cos(a-angle(p,j))>.37)this.hit(j,d*1.25,k);
@@ -448,11 +457,12 @@ class Run{
  this.warn(null,p,93+min(35,this.wave),15+min(25,this.wave)*.59);
  if(this.wave>=11)this.warn(null,offset(p,Math.atan2(p.dy,p.dx),148),84,18+min(25,this.wave)*.42)
  }}
- this.org.forEach(o=>this.weapon(o,dt));this.spec(dt);this.terrain.update(this,dt);
+ this.org.forEach((o,slot)=>this.weapon(o,dt,slot));this.spec(dt);this.terrain.update(this,dt);
  for(let a of this.allies){
  a.t-=dt;a.cd-=dt;a.a+=dt*1.72;
  if(!a.still){let loc=offset(p,a.a,64+9*(a.k%4));a.x+=(loc.x-a.x)*dt*6.2;a.y+=(loc.y-a.y)*dt*6.2}
  let e=this.closest(a,505);if(a.cd<=0&&e){
+ if(a.slot>=0)this.attackPose(a.slot,a.k,angle(p,e));
  a.cd=a.k===13?.376:a.k===11?.8:.59;let k=a.k>=20?[0,1,7,3,8,8,7,6,10,3][a.id]:a.k,d=(a.k===11?27:a.k===13?17:16)*a.mul;
  if(a.k===21)this.aura(e,76,8*a.mul,1,1.58,0,true);
  else if(a.k===22)this.chain(a,3,d*.7,true);

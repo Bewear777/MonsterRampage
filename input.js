@@ -23,7 +23,7 @@ function moveVec(){
 }
 function loop(t){
  let g=game;if(!g||g.view!=='play')return;
- let delta=min(.18,(t-last)/1000);last=t;
+ paint.frameBudget(t-last);let delta=min(.18,(t-last)/1000);last=t;
  let v=moveVec();while(delta>.000001&&g.view==='play'){let dt=min(1/50,delta);g.update(dt,v);delta-=dt}
  if(g.view!=='play')return;paint.render(g);if(t-hudTime>52){hudTime=t;hud()}anim=requestAnimationFrame(loop)
 }
