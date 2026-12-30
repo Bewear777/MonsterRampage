@@ -265,7 +265,7 @@ function drawEntity(g,a,id,r,role=0){
  mesh.rotation.set((hero?(p.dash>0?-.28:-.48):-.17)+kick*.13-flinch*.13,look,(hero&&p.walk?-.09*p.dx:-j*.056)-lunge*.13+flinch*.13,'YXZ')
 }
 function shot(q,c){
- let x=q.x,y=q.y,b=q.bad,r=q.r,k=b?'#ff394b':inkFx[q.k]||'#fff';
+ let x=q.x,y=q.y,b=q.bad,r=q.r,k=b?'#ff394b':q.skillTint||inkFx[q.k]||'#fff';
  c.save();c.translate(x,y);c.rotate(q.theta);
  if(!b&&(q.leaf||q.sting||q.blade)){
   c.fillStyle=q.sting?'#ffad1f':q.blade?'#4bd4f6':q.moon?'#dbaaff':'#95ed50';
@@ -470,6 +470,25 @@ function render(g){
  }
  if(g.who>=10)meadowFx(g);
  g.field.draw(g,ctx,fx,left,up,w/zoom,h/zoom,zoom);
+ if(g.lab){
+  const z=g.lab,scale=clamp(1/zoom,.85,1.4);
+  if(visible(z,20)){
+   sh(ctx,z.x,z.y,35*scale);
+   circle(ctx,z.x,z.y,51*scale,'#8553ba39','#dcafff',2.4);
+   circle(ctx,z.x,z.y,38*scale,'#8052b866','#ffe6ab',3);
+   ctx.save();ctx.translate(z.x,z.y-36*scale);ctx.scale(scale,scale);
+   ctx.fillStyle='#37264c';ctx.strokeStyle='#e3bcff';ctx.lineWidth=3;ctx.beginPath();if(ctx.roundRect)ctx.roundRect(-26,-8,52,43,9);else ctx.rect(-26,-8,52,43);ctx.fill();ctx.stroke();
+   circle(ctx,0,0,19,'#9b69e6','#ffe9b0',3);circle(ctx,0,0,10,'#eef5ff','#b98aff',2);
+   for(let j=0;j<4;j++){let a=t*1.1+j*pi/2;circle(ctx,cos(a)*15,sin(a)*15,4,'#e1fff8')}
+   ctx.restore();
+   label(fx,'研究站 · 双技能融合',z.x,z.y-76*scale,'#f3d9ff',15*scale);
+   if(dist(g.p,z)<77)label(fx,'停步进入',z.x,z.y+47*scale,'#fff0ab',14*scale)
+  }else{
+   const a=angle(g.p,z),x=clamp(g.p.x+cos(a)*min(w,h)/zoom*.37,left+95*scale,left+w/zoom-95*scale),y=clamp(g.p.y+sin(a)*min(w,h)/zoom*.33,up+88*scale,up+h/zoom-68*scale);
+   circle(fx,x,y,22*scale,'#583978','#d9afff',2);
+   label(fx,'◆ 研究站',x,y+5*scale,'#fce2ff',15*scale)
+  }
+ }
  if(g.cache){let c=g.cache,x=c.x,y=c.y-5*sin(t*4);sh(ctx,x,c.y+9,19);
  circle(ctx,x,c.y,40+sin(t*4)*5,'#ffff992a','#fff7a4',3);
  circle(ctx,x,y-5,18,'#ffb612','#7a4116',3.5);circle(ctx,x-5,y-11,7,'#fff18a');
@@ -503,7 +522,7 @@ function render(g){
  contactFx(g);
  for(let q of g.shots)if(visible(q,56))shot(q,fx);
  characterFx(g);
- if(g.evo(10)||g.has(9))for(let k of [3,0]){let n=k===3?g.evo(10)?1+g.phase:0:g.has(9)?3:0;for(let i=0;i<n;i++){let b=offset(p,t*3.1+i*tau/n,k===3?99:129);circle(fx,b.x,b.y,12,inkFx[k],'#fff4c1',3);circle(fx,b.x,b.y,5,'#fff')}}
+ if(!g.skillSystem&&(g.evo(10)||g.has(9)))for(let k of [3,0]){let n=k===3?g.evo(10)?1+g.phase:0:g.has(9)?3:0;for(let i=0;i<n;i++){let b=offset(p,t*3.1+i*tau/n,k===3?99:129);circle(fx,b.x,b.y,12,inkFx[k],'#fff4c1',3);circle(fx,b.x,b.y,5,'#fff')}}
  for(let e of g.fx){
  if(!e.to&&!visible(e,e.r+6))continue;
  let life=e.t/e.d,a=1-life,r=e.r*(1-life*life),x=e.x,y=e.y;fx.globalAlpha=min(1,life*1.82);

@@ -15,6 +15,15 @@ const difficultyTuning=[
  {damage:1.32,ifr:.56,heal:.68,shield:.75,shieldCap:.90,mobHP:1.12,speed:1.12,spawnGap:.80,bonus:4,near:265,far:505,xp:.72,bossGap:.82,waveHeal:.17,bossHeal:.32},
  {damage:1.85,ifr:.42,heal:.45,shield:.50,shieldCap:.65,mobHP:1.24,speed:1.38,spawnGap:.63,bonus:7,near:245,far:490,xp:.46,bossGap:.67,waveHeal:.12,bossHeal:.25}
 ];
+// 3.0 combat: after a non-dodged hit, armor and shield cannot erase all
+// pressure. Healing budgets reset each wave; calm retains the former rules.
+const skillPressure=[
+ difficultyTuning[0],
+ {...difficultyTuning[1],damage:1.75,ifr:.44,heal:.43,shield:.56,shieldCap:.40,mobHP:1.65,speed:1.29,waveHeal:.12,bossHeal:.24},
+ {...difficultyTuning[2],damage:2.33,ifr:.32,heal:.29,shield:.35,shieldCap:.27,mobHP:2.03,speed:1.62,waveHeal:.08,bossHeal:.16}
+];
+const skillStandardOpening={...skillPressure[1],damage:1.45,ifr:.56,mobHP:1.95,speed:1.22,heal:.55,bonus:3,xp:.82};
+const skillNightmareOpening={...skillPressure[2],damage:1.86,ifr:.43,mobHP:2.35,speed:1.42,heal:.39,bonus:5,spawnGap:.72,near:270,far:530,xp:.70};
 const standardOpening={...difficultyTuning[1],damage:1.18,ifr:.64,heal:.78,shield:.82,bonus:3,xp:.82};
 const nightmareOpening={...difficultyTuning[2],damage:1.55,ifr:.51,heal:.55,shield:.58,spawnGap:.72,bonus:5,near:270,far:530,xp:.70};
 // Continue from the wave 20 endpoint across biome rotations.
@@ -25,17 +34,17 @@ function endurance(heat,boss){
 }
 class Run{
  constructor(who,diff,bridge){
- this.bridge=bridge;this.who=who;this.diff=diff;this.wave=1;this.endless=false;this.mod=-1;this.cleared=0;this.foes=[0,1,2,3];this.round=0;this.rush=false;this.order=[];this.finds=0;this.level=1;this.xp=0;this.gold=8;this.kills=0;this.sec=0;this.points=0;
+ this.bridge=bridge;this.skillSystem=!!bridge.skillSystem;this.who=who;this.diff=diff;this.wave=1;this.endless=false;this.mod=-1;this.cleared=0;this.foes=[0,1,2,3];this.round=0;this.rush=false;this.order=[];this.finds=0;this.level=1;this.xp=0;this.gold=8;this.kills=0;this.sec=0;this.points=0;
  let b=beasts[who];this.p={x:W/2,y:H/2,hp:b[7],base:b[7],shield:0,speed:b[8],r:19,dx:1,dy:0,walk:false,ifr:0,dash:0,dcd:0,scd:0,fury:0,rage:0,hit:0};
  this.p.atk=0;this.p.rate=0;this.p.arm=0;this.p.mag=0;this.p.haste=1;
- this.org=[{id:b[9],star:1,cd:0}];this.gen=[];this.grafts=[];this.route=-1;this.phase=0;this.pet=-1;this.petLv=0;this.extra=0;this.trial=false;this.quest=-1;this.queue=[];this.pays=0;this.bag=[];this.discovery=[];this.uid=0;this.view='new';this.clear()
+ this.org=[{id:b[9],star:1,cd:0}];this.gen=[];this.grafts=[];this.route=-1;this.phase=0;this.pet=-1;this.petLv=0;this.extra=0;this.trial=false;this.quest=-1;this.queue=[];this.pays=0;this.bag=[];this.discovery=[];this.uid=0;this.view='new';if(this.skillSystem)Skills.init(this);this.clear()
  }
  clear(){this.en=[];this.shots=[];this.drops=[];this.circles=[];this.allies=[];this.fx=[];this.texts=[];this.traps=[];this.clock={};this.boss=null;this.jam=-1;this.jt=0;this.dashHit=new Set();
  this.shake=0;this.kickTime=0;this.kickAngle=0;this.nextKick=0;this.impacts=[];
- this.sprouts=[];this.waterDrop=null;this.leafSteps=0;this.nextConduit=0;this.honeyGlow=0;
+ this.lab=null;this.labUsed=false;this.labPicks=[];this.skillCasts=0;this.skillStorm=0;this.skillRes=0;this.healSpent=0;this.sprouts=[];this.waterDrop=null;this.leafSteps=0;this.nextConduit=0;this.honeyGlow=0;
  this.nextCue=Object.create(null);this.holdUntil=0;this.nextPose=0;this.nextMark=0
  }
- get difficulty(){return this.diff===1&&this.wave<=2?standardOpening:this.diff===2&&this.wave<=3?nightmareOpening:(difficultyTuning[this.diff]||difficultyTuning[1])}
+ get difficulty(){if(this.skillSystem)return this.diff===1&&this.wave<=2?skillStandardOpening:this.diff===2&&this.wave<=3?skillNightmareOpening:skillPressure[this.diff];return this.diff===1&&this.wave<=2?standardOpening:this.diff===2&&this.wave<=3?nightmareOpening:(difficultyTuning[this.diff]||difficultyTuning[1])}
  get need(){return 23+this.level*8}
  get maxhp(){return this.p.base+(this.has(31)?32:0)+(this.has(34)?55:0)}
  get speed(){return min(465,this.p.speed*(1+(this.mod===2?.18:0)+(this.has(41)?.1:0)+(this.has(52)?.12:0)+(this.p.rage>0?.16:0)+(this.has(64)&&this.p.hp<=this.maxhp*.7?.15:0)))}
@@ -56,8 +65,7 @@ class Run{
  beginRush(){
  this.rush=true;this.wave=5;this.level=5;this.p.base+=12;this.p.hp=this.maxhp;this.gold=20;
  this.order=ids(4).flatMap(i=>rand()<.5?[i,i+4]:[i+4,i]);
- this.org[0].star=2;
- for(let id of drawN([2,4,6,7,8,9,11,13].filter(i=>!this.own(i)),2))this.org.push({id,star:2,cd:0});
+ if(this.skillSystem){this.org.forEach(o=>o.star=2);this.org.push(Skills.create(this.who*10+2,2))}else{this.org[0].star=2;for(let id of drawN([2,4,6,7,8,9,11,13].filter(i=>!this.own(i)),2))this.org.push({id,star:2,cd:0})}
  this.queue=['evolve','gene','launch'];this.advance()
  }
  get name(){return this.route===-1?beasts[this.who][0]:beasts[this.who][11][this.route][0]}
@@ -128,7 +136,7 @@ class Run{
  let text={x:e.x-14+rand()*28,y:e.y-(e===this.p?86:e.boss?103:36),s,c,size,t:.71,critical};
  if(this.texts.length<70){this.texts.push(text);if(typeof s==='number')e.label=text}
  }
- heal(n){let p=this.p;n=Math.min(this.maxhp-p.hp,n*this.difficulty.heal*(this.family(3)>=2?1.35:1));if(n<=0)return;p.hp+=n;this.pop(p,'+'+Math.ceil(n),'#8aff80');if(this.view==='play'&&this.family(3)>=4)this.blast(p,138,20+n,'#6cffab')}
+ heal(n){let p=this.p;n=Math.min(this.maxhp-p.hp,n*this.difficulty.heal*(this.family(3)>=2?1.35:1));if(this.skillSystem&&this.diff>0&&this.view==='play'){n=min(n,max(0,this.maxhp*(this.diff===1?.36:.23)-this.healSpent));this.healSpent+=n}if(n<=0)return;p.hp+=n;this.pop(p,'+'+Math.ceil(n),'#8aff80');if(this.view==='play'&&this.family(3)>=4)this.blast(p,138,20+n,'#6cffab')}
  shield(n){this.p.shield=min(this.maxhp*this.difficulty.shieldCap,this.p.shield+n*this.difficulty.shield*(this.family(3)>=2?1.35:1))}
  tick(key,dt,gap,fn){let n=(this.clock[key]??.36)-dt;if(n<=0){n=gap;fn()}this.clock[key]=n}
  start(){
@@ -138,14 +146,14 @@ class Run{
  this.overdrive=0;this.sink=null;this.garden=null;this.shower=0;this.dodged=false;this.cache=null;this.found=false;this.t=0;this.limit=(30+(this.wave%5)*2)*(this.has(58)?.8:1);
  this.timer=this.grade?60:this.limit;this.wkills=0;this.combo=0;this.hits=0;this.bites=0;this.mateHits=0;this.split=0;this.lastHunt=0;this.spawnDelay=.18;this.revives=(this.has(38)?1:0)+(this.family(3)>=6?1:0)+(this.family(2)>=6?1:0);
  Object.assign(this.p,{x:this.grade?W/2-132:W/2,y:this.grade?H/2+68:H/2,ifr:1.55,dash:0,dcd:0,scd:0,rage:this.has(43)?5:0,walk:false,hit:0,r:this.has(34)?23:19});
- this.p.shield=min(this.p.shield,40);this.shield((this.has(30)?22:0)+(this.graft(1)?35:0)+(this.who===7?22:0)+(this.graft(17)?30:0)+(this.graft(10)?55:0)+(this.has(67)?40:0));this.org.forEach(o=>o.cd=.12);
+ this.p.shield=min(this.p.shield,this.skillSystem&&this.diff>0?this.maxhp*this.difficulty.shieldCap:40);this.shield((this.has(30)?22:0)+(this.graft(1)?35:0)+(this.who===7?22:0)+(this.graft(17)?30:0)+(this.graft(10)?55:0)+(this.has(67)?40:0));this.org.forEach(o=>o.cd=.12);
  if(this.grade){this.boss=this.spawn(bossModel(this.foe),false,W/2+166,H/2-32);this.timer=60}
  for(let i=0;i<5+min(18,Math.floor(this.wave/3))+this.difficulty.bonus+min(5,Math.floor(this.wave/5))*Number(this.diff>0);i++)this.spawn();
- if(!this.grade){for(let j of [-1,1])this.spawn(5,false,this.p.x+231*j,this.p.y+116*j)}
+ if(!this.grade){for(let j of [-1,1])this.spawn(5,false,this.p.x+231*j,this.p.y+116*j);if(this.skillSystem&&this.diff>0){for(let j of [-1,1])this.spawn(7,false,this.p.x+300*j,this.p.y+90*j)}}
  this.hazard=6.7;this.meteor=3;this.spiral=4.2;
  if(this.mod===5)for(let i=0;i<2;i++)this.ally(this.who,999,3,2.26);
  for(let i=0;i<this.extra+(this.mod===1?3:0)+min(5,Math.floor(this.tier/2))+(this.has(55)?1:0)+(this.wave%3===0?1:0);i++)this.spawn(null,true);this.extra=0;
- this.org.forEach((o,slot)=>{
+ if(!this.skillSystem)this.org.forEach((o,slot)=>{
  if([3,11].includes(o.id))for(let k=0;k<1+Number(this.has(16));k++)
  this.ally(o.id===3?3:4,999,o.id,Math.pow(1.64,o.star-1),null,slot)
  });
@@ -166,7 +174,7 @@ class Run{
  }
  spawn(id=null,elite=false,x,y){
  if(this.en.length>98)return;
- if(id==null){let list=[5,5,6,6];if(this.wave>=2)list.push(7);if(this.wave>=4)list.push(8);if(this.wave>=7)list.push(9,9);id=rand()<.245?23+this.bossId:choice(list)}
+ if(id==null){let list=[5,5,6,6];if(this.wave>=2||this.skillSystem&&this.diff>0)list.push(7, ...(this.skillSystem&&this.diff===2?[7]:[]));if(this.wave>=4)list.push(8);if(this.wave>=7)list.push(9,9);id=rand()<.245?23+this.bossId:choice(list)}
  if(x==null)({x,y}=this.spawnPoint(this.difficulty.near,this.difficulty.far));
  x=clamp(x,X,W-X);y=clamp(y,Y,H-Y);
  let boss=id>=10&&id<23,k=boss?this.bossId:id>=23?id-18:id-5,n=min(20,this.wave),mode=[.76,1+n*.027,1.48+n*.055][this.diff],hp=mode*(boss?[1960,5650,11900,21500][k]:(14+n*2.7+n*n*.23)*[.79,1.22,.92,1.4,1.11,.83,1.03,1.32,.85][k]*(elite?2.45:1));
@@ -205,11 +213,11 @@ class Run{
  if(this.graft(15)&&primary)e.slow=1.8;
  if(primary){
  if(kind===7)this.terrain.trigger(this,e,true);
- if(kind===0||this.who===0||this.family(0)>=2)this.terrain.trigger(this,e,false)
+ if(kind===0||this.who===0||!this.skillSystem&&this.family(0)>=2)this.terrain.trigger(this,e,false)
  }
  if(kind===1)e.venom=2.1;
  if(kind===8)e.slow=2;
- if(kind===0||primary&&(this.who===0||this.family(0)>=2)){e.burn=2;e.fire=max(e.fire||0,n*.14)}
+ if(kind===0||primary&&(this.who===0||!this.skillSystem&&this.family(0)>=2)){e.burn=2;e.fire=max(e.fire||0,n*.14)}
  if(kind===5&&++this.bites%2===0)this.heal(2);
  if(primary&&this.has(24)&&p.hp<this.maxhp*.5&&this.hits%5===4)this.heal(1.4);
  if(e.boss){
@@ -235,7 +243,7 @@ class Run{
  if(this.has(54)&&this.quest>=0&&this.kills-this.quest>=80){this.quest=-2;this.p.atk+=.3;this.gold+=45;this.notice('悬赏完成！ +45 金 · 伤害提升 30%')}
  if(!this.rush)this.drops.push({x:e.x,y:e.y,amt:e.boss?20:e.elite?7:this.difficulty.xp,age:0});this.fxAt(e,inkFx[kind]||'#fff3a4',e.boss?105:28,.36,'dust');if(this.who===1&&this.wkills%12===0)this.heal(3);
  if(e.mark===2)for(let j of [-1,1])this.spawn(5,false,e.x+22*j,e.y);
- if(e.burn>0&&this.has(6))this.blast(e,82,24,'#ff8b38');
+ if(!this.skillSystem&&e.burn>0&&this.has(6))this.blast(e,82,24,'#ff8b38');
  }
  if(primary){
  this.hits++;
@@ -249,7 +257,7 @@ class Run{
  if(this.has(68)&&this.hits%10===0)this.seekers(2,21,2);
  if(e.venom>0&&e.burn>0&&!(e.react>0)){e.react=.9;this.react(e,0)}
  if(kind===7&&(e.slow>0||e.freeze>0)&&!(e.frost>0)){e.frost=.8;this.react(e,1)}
- if(this.has(0)&&this.hits%5===0)this.blast(e,79,18,'#ff9827');
+ if(!this.skillSystem&&this.has(0)&&this.hits%5===0)this.blast(e,79,18,'#ff9827');
  if(fromAlly&&this.family(1)>=6)this.blast(e,72,17,'#ffffb3')
  }
  }
@@ -269,13 +277,13 @@ class Run{
  this.nextBloom=this.t+1.8;
  this.aura(e,112,7,1,1.42,.16)
  }
- this.blast(e,105,(this.family(0)>=4?2:1)*(k?37:30),k?'#74f8ff':'#ffb645');this.pop(e,k?'碎冰':'爆燃',k?'#b9ffff':'#ffd468',19);if(!this.discovery.includes(k)){this.discovery.push(k);this.notice('发现联动 · '+lore[k][0])}}
+ this.blast(e,105,(!this.skillSystem&&this.family(0)>=4?2:1)*(k?37:30),k?'#74f8ff':'#ffb645');this.pop(e,k?'碎冰':'爆燃',k?'#b9ffff':'#ffd468',19);if(!this.discovery.includes(k)){this.discovery.push(k);this.notice('发现联动 · '+lore[k][0])}}
  blast(a,r,d,c,k=-1,knock=0){this.fxAt(a,c,r,.38);for(let e of this.en){if(e.hp<=0||dist(a,e)>r+e.r)continue;this.hit(e,d,k);if(knock&&!e.boss){let t=angle(a,e);e.vx=cos(t)*knock;e.vy=sin(t)*knock}}}
  hurt(n,enemy){
- let p=this.p;if(p.ifr>0||p.dash>0||p.rage>0&&this.has(28)||this.view!=='play')return;
+ let p=this.p;if(p.ifr>0||p.dash>0||p.rage>0&&this.has(28)&&(!this.skillSystem||this.diff===0)||this.view!=='play')return;
  let arm=p.arm+(this.evo(22)?.08*this.phase:0)+(this.graft(19)?.18:0)+(this.has(33)?.14:0)+(this.has(19)?.18:0)+(this.evo(1)?this.phase*.095:0)+(this.evo(7)?min(this.phase*.12,this.gold*.005):0);
- n*=(1+.018*min(this.heat,40)+.009*max(0,this.heat-40))*(this.mod===3?1.35:1)*this.difficulty.damage*(1-min(.73,arm))*(this.has(27)?1.3:1)*(this.graft(5)?1.15:1);
- let s=min(p.shield,n);p.shield-=s;n=Math.ceil(n-s);p.hp-=n;p.hit=.26;p.ifr=this.difficulty.ifr;
+ n*=(1+.018*min(this.heat,40)+.009*max(0,this.heat-40))*(this.mod===3?1.35:1)*this.difficulty.damage*(1-min(this.skillSystem&&this.diff>0?(this.diff===1?.46:.34):.73,arm))*(this.has(27)?1.3:1)*(this.graft(5)?1.15:1)*(this.skillSystem&&this.diff>0&&p.rage>0&&this.has(28)? .72:1);
+ let s=min(p.shield,n*(this.skillSystem&&this.diff>0?(this.diff===1?.67:.48):1));p.shield-=s;n=Math.ceil(n-s);p.hp-=n;p.hit=.26;p.ifr=this.difficulty.ifr;
  this.incoming=enemy?angle(enemy,p):Math.atan2(-p.dy,-p.dx);
  this.contact(p,-1,false,true,n===0);this.pop(p,n?('−'+n):'格挡',n?'#ff8c8a':'#abfcff',23);this.rage(8);
  if(enemy?.mark===3)enemy.hp=min(enemy.max,enemy.hp+n*2);
@@ -382,6 +390,7 @@ class Run{
  if(this.swing<.08){this.swing=.24;this.strike=theta;this.weaponKind=k}
  }
  weapon(o,dt,slot){
+ if(this.skillSystem&&o.skill!==undefined){Skills.cast(this,o,dt,slot);return}
  let k=o.id,p=this.p,close=[0,5,6,10].includes(k),m=this.has(20)&&close?1.25:1,
  range=([174,404,492,0,490,123,137,460,469,345,169,0,337,540,435][k]||0)*m;
  o.cd-=dt*this.rate();if(o.cd>0||!range)return;
@@ -454,7 +463,7 @@ class Run{
  spec(dt){
  let p=this.p,u=this.phase,r=this.cfg,a=this.closest(p),t=a?angle(p,a):0;
  let every=(key,n,fn)=>this.tick(key,dt,n,fn);
- if(this.route>=0)switch(r){
+ if(!this.skillSystem&&this.route>=0)switch(r){
  case 0:if(p.dash>0)every('path',.055,()=>this.aura(p,59+12*u,18,0,2.4));else this.clock.path=0;break;
  case 1:every('armor',.59,()=>this.blast(p,101+u*13,12+u*6,'#ed782d',0));break;
  case 2:every('tri',1.33-.184*u,()=>{for(let j=-1;j<2;j++)this.fire(p,t+j*.45,18+u*7,0,{pierce:u===3?2:0,r:9})});break;
@@ -469,7 +478,7 @@ class Run{
  case 12:every('frost',2.48,()=>{this.radial(p,6+2*u,30,8);this.blast(p,135+u*16,24,'#c2fffa',8);for(let e of this.en)if(dist(p,e)<135+u*16)e.freeze=.74});break;
  case 13:every('rain',2.4,()=>this.radial(p,4+u*3,29,9,{pierce:1}));break;
  }
- if(this.route>=0)switch(r){
+ if(!this.skillSystem&&this.route>=0)switch(r){
  case 15:every('icefan',1.27,()=>{for(let i=-u;i<=u;i++)this.fire(p,t+i*.172,23+u*4,8,{pierce:3,r:8})});break;
  case 16:if(p.dash>0)every('iceslide',.051,()=>this.aura(p,67+u*12,13+u*3,8,3));else this.clock.iceslide=0;break;
  case 17:every('flamefox',1.46,()=>{this.seekers(u+1,25,8);if(++this.shower%4===0)this.heal(u*3)});break;
@@ -512,21 +521,21 @@ class Run{
  if(this.graft(11))every('regen',4,()=>this.heal(8));
  if(this.graft(19))every('buff',6,()=>this.shield(12));
  if(this.graft(21))every('suck',2.4,()=>this.aura(this.dense(),201,36,14,2.52));
- if(this.has(1))every(1,4,()=>this.radial(p,8,19,8));
- if(this.has(2))every(2,1.1,()=>this.blast(p,123,12,'#ffc471',0));
- if(this.has(3))every(3,3,()=>this.chain(p,4,21));
- if(this.has(4)&&a)every(4,1.95,()=>this.aura(a,117,11,1,3));
- if(this.has(5))every(5,1.48,()=>{if(a)this.hit(a,19,8);this.chain(p,3,21)});
- if(this.has(7)&&!this.own(0))every(7,1.42,()=>{for(let j=-1;j<=1;j++)this.fire(p,t+j*.26,25,0)});
- if(this.has(8))every(8,2,()=>{this.blast(p,222,21,'#89eaff',8);this.chain(p,8,36);this.radial(p,11,29,0)});
- if(this.has(9))this.orbs(3,dt,0);
+ if(!this.skillSystem&&this.has(1))every(1,4,()=>this.radial(p,8,19,8));
+ if(!this.skillSystem&&this.has(2))every(2,1.1,()=>this.blast(p,123,12,'#ffc471',0));
+ if(!this.skillSystem&&this.has(3))every(3,3,()=>this.chain(p,4,21));
+ if(!this.skillSystem&&this.has(4)&&a)every(4,1.95,()=>this.aura(a,117,11,1,3));
+ if(!this.skillSystem&&this.has(5))every(5,1.48,()=>{if(a)this.hit(a,19,8);this.chain(p,3,21)});
+ if(!this.skillSystem&&this.has(7)&&!this.own(0))every(7,1.42,()=>{for(let j=-1;j<=1;j++)this.fire(p,t+j*.26,25,0)});
+ if(!this.skillSystem&&this.has(8))every(8,2,()=>{this.blast(p,222,21,'#89eaff',8);this.chain(p,8,36);this.radial(p,11,29,0)});
+ if(!this.skillSystem&&this.has(9))this.orbs(3,dt,0);
  if(this.has(18))every(18,6,()=>{if(this.split++<6)this.ally(this.who,999)});
  if(this.has(32))every(32,3,()=>this.heal(3));
  if(this.has(39))every(39,3,()=>{this.heal(8);this.aura(p,205,20,1,3)});
  if(this.has(45))every(45,5,()=>this.turret(p,5.5));
  if(this.family(4)>=4)every('turret',5,()=>this.turret(offset(p,1.3,36),5.5));
  if(this.has(59))every(59,3,()=>this.radial(p,17,24+min(57,this.gold*.65),9));
- if(this.family(0)>=6)every('storm',4,()=>{this.blast(p,322,70,'#8beeff',8);this.radial(p,24,51,0)});
+ if(!this.skillSystem&&this.family(0)>=6)every('storm',4,()=>{this.blast(p,322,70,'#8beeff',8);this.radial(p,24,51,0)});
  if(this.graft(4))every('fade',7,()=>p.ifr=1.5);
  if(this.graft(6))every('bomb',3,()=>{let e=this.dense();this.aura(e,156,118,12,.1,.48)});
  }
@@ -535,7 +544,7 @@ class Run{
  enemy(e,dt){
  let p=this.p,t=angle(e,p),d=dist(e,p),k=e.id,n=min(this.wave,24);
  e.blink-=dt;e.guard=(e.guard||0)-dt;e.react=(e.react||0)-dt;e.frost=(e.frost||0)-dt;e.freeze=(e.freeze||0)-dt;e.slow-=dt;e.burn-=dt;e.venom-=dt;
- if(e.burn>0){e.tick=(e.tick||0)-dt;if(e.tick<=0){e.tick=.47;this.hit(e,((e.fire||0)+2.3)*(this.has(2)?2:1));if(!e.hp||e.hp<=0)return}}
+ if(e.burn>0){e.tick=(e.tick||0)-dt;if(e.tick<=0){e.tick=.47;this.hit(e,((e.fire||0)+2.3)*(!this.skillSystem&&this.has(2)?2:1));if(!e.hp||e.hp<=0)return}}
  let speed=e.speed*(e.slow>0?.47:1)*(e.freeze>0?.02:1),bad={bad:true};e.act-=dt;
  // Only recycle ordinary stragglers after sustained separation. Keep HP
  // and status effects, and never relocate bosses, elites or charges.
@@ -546,6 +555,7 @@ class Run{
  return
  }
  }else e.away=0;
+ if(this.skillSystem&&this.diff>0&&!e.boss&&e.slow<=0&&e.freeze<=0&&d>220&&k!==7&&k!==8){const reach=this.speed*(this.diff===2?1.09:.94);speed+=max(0,reach-speed)*clamp((d-220)/270,0,1)}
  if(d>460&&!(e.freeze>0)&&e.slow<=0){
  const accel=clamp((d-460)/375,0,1);
  speed+=max(0,(e.boss||e.elite?max(305,this.speed*1.14):210)-speed)*accel
@@ -594,8 +604,8 @@ class Run{
  }
  }else if(k===7||k===8){
  if(d<255)speed=d<147?-speed*.46:0;
- if(e.act<=0&&d<546){e.act=k===8?3.15:2.52;
- for(let j of k===8?[-.187,0,.187]:[0])this.fire(e,t+j,8+n*.57,k,{bad:true,v:154+n*2.7})}
+ if(e.act<=0&&d<546){e.act=(k===8?3.15:2.52)*(this.skillSystem&&this.diff>0?(this.diff===2?.66:.80):1);
+ for(let j of k===8?[-.187,0,.187]:[0])this.fire(e,t+j,(this.skillSystem&&this.diff>0?11+n*.75:8+n*.57),k,{bad:true,v:(this.skillSystem&&this.diff>0?203:154)+n*2.7})}
  }else if(k===23){t+=sin(e.uid+this.t*3)*.84;if(d<212)speed*=1.27}
  else if(k===24){if(e.act<=0&&d<432){e.act=4.6;this.warn(e,p,72,13);speed=0}}
  else if(k===25){if(d<351&&e.act<=0){e.dir=t;e.prep=.68;e.act=4.5;this.beam(e,t,21,18,.68,296)}}
@@ -603,13 +613,19 @@ class Run{
  else if(k===9&&d<330&&e.act<=0){
  e.act=3.56;e.prep=.55;e.dir=t;this.fxAt(e,'#f64a3b',4,.55,'line',offset(e,t,301))
  }
+ // Ordinary melee monsters can telegraph a short pounce; a moving player
+ // can evade it, whereas standing still is no longer safe behind shields.
+ if(this.skillSystem&&this.diff>0&&!e.boss&&(k===5||k===6||k===23)&&this.wave>=1&&d>90&&d<245&&e.act<=0&&!(e.prep>0||e.charge>0)&&this.t>2){
+  e.dir=angle(e,{x:p.x+p.dx*(p.walk?37:0),y:p.y+p.dy*(p.walk?37:0)});e.prep=.58;e.act=3.8+rand()*2.2;
+  this.fxAt(e,'#f64a3b',10,.52,'line',offset(e,e.dir,220))
+ }
  if(e.prep>0){speed=0;e.prep-=dt;if(e.prep<=0)e.charge=.56}
  if(e.charge>0){speed=554;e.charge-=dt;t=e.dir}
  e.x=clamp(e.x+(cos(t)*speed+e.vx)*dt,X-13,W-X+13);
  e.y=clamp(e.y+(sin(t)*speed+e.vy)*dt,Y-17,H-Y+17);e.vx*=max(0,1-7*dt);e.vy*=max(0,1-7*dt);
  if(d<e.r+p.r+7&&p.dash>0){
  if(!this.dashHit.has(e.uid)){this.dashHit.add(e.uid);this.dodge();if(this.who===3||this.evo(1)||this.has(34))this.hit(e,42+this.phase*17,6)}
- }else if(d<p.r+e.r-3)this.hurt((e.boss?20+n*.45:9+n*.51)*(e.elite?1.31:1),e)
+ }else if(d<p.r+e.r-3)this.hurt((e.boss?20+n*.45:this.skillSystem&&this.diff>0?12+n*.83:9+n*.51)*(e.elite?1.31:1),e)
  }
  ring(a,inner,r,n){this.traps.push({x:a.x,y:a.y,r,inner,n,t:1.42,max:1.42})}
  beam(a,phi,r,n,t,len=0){
@@ -742,11 +758,12 @@ class Run{
  for(let a of this.texts){a.t-=dt;a.y-=dt*37}this.texts=this.texts.filter(o=>o.t>0);
  if(this.view!=='play')return;
  this.field.update(this,dt);
+ if(this.skillSystem){Skills.updateLab(this,dt);if(this.view!=='play')return}
  if(this.grade?this.boss.hp<=0:this.timer<=0){this.endWave();return}
  if(!this.rush&&this.xp>=this.need)this.levels()
  }
  levels(){
- while(this.xp>=this.need){this.xp-=this.need;this.level++;this.p.base+=3;this.heal(5);
+ while(this.xp>=this.need){this.xp-=this.need;this.level++;this.p.base+=this.skillSystem&&this.diff>0?1:3;this.heal(this.skillSystem&&this.diff>0?2:5);
  if([5,10,15].includes(this.level))this.queue.push('evolve');
  else this.queue.push('grow')}
  this.advance()
@@ -760,11 +777,11 @@ class Run{
  if(this.mod===0)this.pays+=16;
  this.cleared=this.rush?this.round+1:this.wave;
  if(this.endless)this.bridge.record?.(this.cleared,this.diff);
- this.gold+=this.pays;this.heal(this.maxhp*(this.grade?this.difficulty.bossHeal:this.difficulty.waveHeal));
+ this.gold+=this.pays;if(this.skillSystem)this.healSpent=0;this.heal(this.maxhp*(this.grade?this.difficulty.bossHeal:this.difficulty.waveHeal));
  this.sound('win');if(this.grade)this.bridge.defeat?.(this.foe);let last=this.last;
  if(this.rush&&!last){let prev=this.level;this.level=[7,10,12,15,17,19,21][this.round];this.p.base+=3*(this.level-prev);this.heal(12);
  this.queue.push(this.level===10||this.level===15?'evolve':'grow')}
- if(!last){while(this.xp>=this.need){this.xp-=this.need;this.level++;this.p.base+=3;this.heal(5);this.queue.push([5,10,15].includes(this.level)?'evolve':'grow')}}
+ if(!last){while(this.xp>=this.need){this.xp-=this.need;this.level++;this.p.base+=this.skillSystem&&this.diff>0?1:3;this.heal(this.skillSystem&&this.diff>0?2:5);this.queue.push([5,10,15].includes(this.level)?'evolve':'grow')}}
  if(this.grade)this.queue.push(this.tier>0?'legacy':'boss');
  if(this.trial&&!last){this.queue.push('prism');this.trial=false}
  if(this.grade&&!last)this.queue.push(this.rush&&this.round%2===0?'gene':'prism');else if(this.wave%2===0&&!last)this.queue.push('gene');
@@ -777,6 +794,7 @@ class Run{
  if(next==='launch'){this.start();return}
  if(next==='win'){this.finish(true);return}
  this.opts=[];this.pending=-1;
+ if(next==='grow'&&this.skillSystem){this.learnCards=Skills.options(this);if(this.learnCards.length){this.learnContext='level';this.go('skillLearn');return}}
  if(next==='grow')this.opts=drawN(ids(6));
  if(next==='evolve')this.opts=this.route<0?[0,1,2]:[this.route];
  if(next==='prism'||next==='gene'){this.free=1;this.prismatic=next==='prism';this.deal();next='gene'}
@@ -813,7 +831,7 @@ class Run{
  if(view==='gene'){if(this.gen.length>=6){this.pending=i;this.go('replace');return}this.gainGene(i);return}
  if(view==='grow'){if(i===0)p.atk+=.12;if(i===1){p.base+=15;this.heal(20)}if(i===2)p.rate+=.12;if(i===3){p.speed+=14;p.mag+=22}if(i===4){p.arm+=.05;this.shield(10)}if(i===5)p.haste*=.9}
  if(view==='evolve'){
-  this.route=i;this.phase++;this.emerge=1.28;this.heal(26);
+  this.route=i;this.phase++;this.emerge=1.28;this.heal(26);if(this.skillSystem)this.queue.unshift('grow');
   this.fxAt(p,'#ffea65',196,.68);this.sound('win');this.bridge.evolved();
   if(this.bridge.cinema){this.opts=[];this.emerge=0;this.go('cinema');return}
  }
@@ -839,7 +857,7 @@ class Run{
  this.advance()
  }
  get fee(){return this.family(5)>=6?0:this.has(50)?1:2}
- rollShop(){let pool=ids(15),a=this.org.filter(v=>v.star===1);if(a.length&&rand()<.61)pool.push(...a.map(v=>v.id),...a.map(v=>v.id));
+ rollShop(){if(this.skillSystem){this.bag=Skills.rollShop(this);return}let pool=ids(15),a=this.org.filter(v=>v.star===1);if(a.length&&rand()<.61)pool.push(...a.map(v=>v.id),...a.map(v=>v.id));
  let opt=drawN(pool,3).map((id,i)=>({id,star:i===2&&this.wave>5&&rand()<.47?2:1}));
  if(this.heat>0){
  let target=choice(this.org.filter(o=>o.star<4));if(target&&rand()<.7)opt[0]={id:target.id,star:target.star};
@@ -849,12 +867,13 @@ class Run{
  opt.push({id:15+roll(4),star:1});
  this.bag=opt.map(o=>({...o,cost:Math.ceil((o.id>=15?[6,11,12,10][o.id-15]:o.star===3?34:o.star===2?19:10)*(this.has(53)?.8:1))}))}
  fuse(){
- let again=true;while(again){again=false;for(let i=0;i<this.org.length;i++){let o=this.org[i],j=this.mergeIndex(o.id,o.star);if(j>=0&&j!==i){this.org[j].star++;this.org.splice(i,1);again=true;break}}}
+ if(this.skillSystem)return;let again=true;while(again){again=false;for(let i=0;i<this.org.length;i++){let o=this.org[i],j=this.mergeIndex(o.id,o.star);if(j>=0&&j!==i){this.org[j].star++;this.org.splice(i,1);again=true;break}}}
  }
- mergeIndex(id,star){return this.org.findIndex(v=>v.id===id&&v.star===star&&v.star<4)}
+ mergeIndex(id,star){if(this.skillSystem)return -1;return this.org.findIndex(v=>v.id===id&&v.star===star&&v.star<4)}
  buy(j){
  let o=this.bag[j];if(!o||o.sold)return;
  if(this.gold<o.cost){this.notice('金币不足');return}
+ if(this.skillSystem&&o.skill!==undefined){this.learnContext='shop';this.pickSkill(j);return}
  if(o.id<15){
  if(this.org.length>=6&&this.mergeIndex(o.id,o.star)<0){this.notice('器官已满，点已装备的器官出售');return}
  let t={id:o.id,star:o.star,cd:0},idx=this.mergeIndex(t.id,t.star);
@@ -863,7 +882,7 @@ class Run{
  }else{if(o.id===15){if(this.p.hp===this.maxhp){this.notice('生命已满');return}this.heal(46)}if(o.id===16)this.p.atk+=.082;if(o.id===17){this.p.base+=13;this.heal(13)}if(o.id===18)this.p.rate+=.079}
  o.sold=true;this.gold-=o.cost;this.sound('collect');this.shopUpdate()
  }
- sell(i){if(this.org.length<=1||!this.org[i])return;let [o]=this.org.splice(i,1);this.gold+=4*2**(o.star-1);
+ sell(i){if(this.skillSystem)return;if(this.org.length<=1||!this.org[i])return;let [o]=this.org.splice(i,1);this.gold+=4*2**(o.star-1);
  if(this.who===4){this.p.base+=5;this.heal(5)}this.shopUpdate()}
  shopUpdate(){this.bridge.save('shop');this.go('shop')}
  next(){if(this.view!=='shop')return;
@@ -872,9 +891,20 @@ class Run{
  this.wave++;this.start()
  }
  finish(win){this.bridge.finish(win);this.go(win?'won':'lost');if(win)this.sound('win')}
+ pickSkill(j){
+  const context=this.learnContext,card=context==='shop'?this.bag[j]:this.learnCards?.[j];
+  if(!card||card.sold||context==='shop'&&this.gold<card.cost){this.notice('金币不足或卡片不可用');return}
+  if(card.slot===undefined&&this.org.length>=4){this.pendingSkill=j;this.go('skillReplace');return}
+  this.finishSkill(j)
+ }
+ finishSkill(j,replace=-1){
+  const context=this.learnContext,card=context==='shop'?this.bag[j]:this.learnCards?.[j];
+  if(!card||card.sold||context==='shop'&&this.gold<card.cost||!Skills.learn(this,card,replace))return false;
+  this.sound('power');if(context==='shop'){card.sold=true;this.gold-=card.cost;this.shopUpdate()}else this.advance();return true
+ }
  checkpoint(shop){
  let out={};for(let k of ['who','diff','wave','endless','mod','cleared','rush','round','order','foes','finds','level','xp','gold','kills','sec','p','org','gen','grafts','route','phase','pet','petLv','extra','trial','quest','pays','bag','discovery','wkills'])out[k]=this[k];
- return {...out,stage:shop?'shop':'entry'}
+ return {...out,...(this.skillSystem?{skillSchema:1}:{}),stage:shop?'shop':'entry'}
  }
 }
 if(typeof module!=='undefined')module.exports=Run

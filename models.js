@@ -283,11 +283,18 @@ function mount(p,k,i,level=1){
 // contain everything needed to reconstruct the complete outfit.
 function signature(g){
  let p=g.p,key=[g.who,g.route,g.phase,g.mod,g.pet,g.petLv,g.level,p.base,p.atk,p.rate,p.arm,p.haste,p.speed].join('/');
- for(const o of g.org)key+=':'+o.id+'-'+o.star;
+ for(const o of g.org)key+=':'+o.id+'-'+o.star+'-'+(o.combo?.join('.')||o.skill||'');
  return key+'|'+g.gen.join(',')+'|'+g.grafts.join(',')
 }
 function equip(b,id,org,g){
- org.forEach(({id:k,star},i)=>mount(b,k,i,star));
+ org.forEach((o,i)=>{
+  const {id:k,star}=o;mount(b,k,i,star);
+  if(o.combo){const side=i%2?1:-1,row=i>>1;
+   const a=obj(b,side*(row?1.12:1.43),row?.78:1.86,1.03,-.12,0,side*.16);
+   tor(a,0xffd379,0,0,.03,.19,.035,0,0);
+   gem(a,0xe5a8ff,0,0,.09,.13,.24,.1);oval(a,0xfff0a3,0,.17,.08,.063,.078,.048)
+  }
+ });
  if(!g)return;
  const p=g.p,belt=id===4?.398:.733,front=id===4?1.113:.903;
  // Choker. Hue denotes the family, metal the rarity and cut the gene.

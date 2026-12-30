@@ -745,3 +745,32 @@ body.touch .action b{font-size:.87em}
  #panel .seg button{padding:.18em .27em}
  #panel .actions{position:static}
 }
+
+/* Four skill slots remain visible on touch, without additional buttons. */
+.fitting .inventory.skillSlots,.inventory.skillSlots{grid-template-columns:repeat(4,minmax(0,1fr))}
+.skillSlots .slot{min-height:3.3em;padding:.35em}
+.skillSlots .slot b{font-size:.77em;overflow-wrap:anywhere;line-height:1.15}
+.skillSlots .slot small{font-size:.75em;color:#876722;font-weight:800}
+.skillSlots .slot.fused,.skillHudSlot.advanced{border-color:#bd89f3!important;background:linear-gradient(145deg,#462654,#2f264a);color:#fff3bc}
+.skillSlots .slot.fused small{color:#f5dc8e}
+.skillChoices{grid-template-columns:repeat(2,minmax(0,1fr));gap:.5em}
+.skillChoices .card,.skillCard{min-height:4.7em;height:auto;white-space:normal}
+.skillChoices .card p,.skillCard p{line-height:1.35}
+.skillChoices .card.selectedSkill{outline:3px solid #954cce;background:#f1ddff}
+.researchInfo{padding:.65em;border-radius:.7em;color:#66339e;background:#f2e4ff;font-weight:800;margin-bottom:.6em}
+.gear.skillHud,body.touch .gear.skillHud{display:flex;left:50%;bottom:calc(var(--safe-b) + 2.4%);transform:translateX(-50%);pointer-events:none;gap:.45em}
+.gear.skillHud span{width:2.55em;height:2.55em;overflow:visible}
+.gear.skillHud span i{position:absolute;inset:auto 0 0;background:#211638b0;border-radius:0 0 .45em .45em}
+.gear.skillHud span small{bottom:-.3em;white-space:nowrap;z-index:3;font-size:.68em;color:#ffed9d;letter-spacing:0;text-shadow:0 1px 3px #241725}
+.gear.skillHud span.empty{opacity:.55;color:#f5d6a2}
+@media (max-height:400px){.gear.skillHud,body.touch .gear.skillHud{bottom:calc(var(--safe-b) + 4%)}.skillChoices .card{min-height:4em}}
+
+.skillChoices .card,.skillCard{display:flex;flex-direction:row;align-items:center;text-align:left;gap:.65em;padding:.6em;min-height:5.25em}
+.skillChoices .card .emblem,.skillCard .emblem{font-size:.77em;flex:none}
+.skillChoices .card .desc,.skillCard .desc{flex:1;min-width:0;gap:.18em}
+.skillChoices .card .chip,.skillCard .chip{flex:none;font-size:.73em;padding:.24em .44em;align-self:center;margin:0}
+.skillChoices .card strong,.skillCard strong{font-size:1.04em}
+.skillChoices .card p,.skillCard p{font-size:.87em;margin:0;line-height:1.25}
+.gear.skillHud span{margin:0 .25em}
+.gear.skillHud span small{font-size:.63em}
+@media (max-height:430px){.skillChoices .card,.skillCard{min-height:4.7em;padding:.45em}.skillSheet .lootHead{margin-bottom:.28em}.skillSheet .lootHead .look{width:3.9em}}

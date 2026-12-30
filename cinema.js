@@ -50,14 +50,14 @@ const Evolution=(()=>{
   const title=beasts[g.who][11][g.route],modal=el('modal');
   el('battle').inert=true;el('home').inert=true;
   el('banner').className='';modal.hidden=false;modal.classList.add('showFilm');
-  const gear=g.org.map(o=>'<span title="'+parts[o.id][0]+'"><img src="'+organArt(o.id)+'" alt="'+parts[o.id][0]+'">'+star(o.star)+'</span>').join('');
+  const gear=g.org.map(o=>'<span title="'+Skills.name(o)+'"><img src="'+organArt(o.id)+'" alt="'+Skills.name(o)+'">'+star(o.star)+'</span>').join('');
   const stars=ids(19).map(i=>'<i style="left:'+(7+i*37%87)+'%;top:'+(10+i*53%79)+'%;animation-delay:-'+(i*.21)+'s"></i>').join('');
   html('modal','<div id="cinema" role="dialog" aria-label="进化特写" class="'+(quiet?'still':'motion')+'" style="--tint:'+beasts[g.who][10]+'">'+
    '<div class="aurora"></div><div class="gleams">'+stars+'</div>'+
    '<div class="reveal"><div class="seal"></div><div class="dais"></div><div id="filmFigure">'+portrait('afterModel',g.name)+'</div></div>'+
    '<div class="filmTitle">'+ico('dna')+' '+['','初阶进化','二阶蜕变','终极进化'][g.phase]+' '+ico('dna')+'</div>'+
    '<div class="filmBefore"><span>进化前 · '+stages[was.phase]+'</span>'+portrait('beforeModel',was.name)+'<b>'+was.name+'</b></div>'+
-   '<div class="filmInfo"><span>保留器官 · '+g.org.length+' / 6</span><div class="filmGear">'+gear+'</div><p>'+title[1]+'</p></div>'+
+   '<div class="filmInfo"><span>保留技能 · '+g.org.length+' / 4</span><div class="filmGear">'+gear+'</div><p>'+title[1]+'</p></div>'+
    '<div class="filmName"><small>'+ids(3).map(i=>'<i class="'+(i<g.phase?'lit':'')+'"></i>').join('')+'</small><h2>'+g.name+'</h2></div>'+
    btn('skipFilm','跳过  ›','filmSkip')+'<div class="filmProgress"></div></div>');
   const host=el('filmFigure');
