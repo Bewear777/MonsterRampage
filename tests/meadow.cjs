@@ -83,7 +83,7 @@ for(let who=0;who<beasts.length;who++){
  const h=arena(who);if(who===11)h.p.hp-=20;h.rage(42);h.skill();assert.equal(h.p.fury,42);
  h.rage(58);assert(h.p.rage>0);assert.equal(h.p.fury,0);near(h.p.scd,h.sc);
  if(who===10)assert(h.allies.some(a=>a.k===30));
- if(who===11)assert.equal(h.p.hp,h.maxhp-3);
+ if(who===11)near(h.p.hp,h.maxhp-20+17*h.difficulty.heal);
  if(who===12)assert.equal(h.shots.filter(q=>q.leaf).length,8);
  h.p.scd=0;h.bridge.autoSkill=true;enemy(h);
  const rage=h.p.rage;h.tryAutoSkill();near(h.p.scd,h.sc);near(h.p.rage,rage)
@@ -94,15 +94,15 @@ for(let who=0;who<beasts.length;who++){
  const g=arena(10),e=enemy(g);
  for(let i=0;i<4;i++)g.hit(e,1,9);
  g.hit(e,1);assert.equal(g.p.shield,0);assert.equal(g.hits,4);
- g.hit(e,1,9);assert.equal(g.p.shield,3);assert(e.slow>1&&g.honeyGlow>g.t);
+ g.hit(e,1,9);near(g.p.shield,3*g.difficulty.shield);assert(e.slow>1&&g.honeyGlow>g.t);
  g.skill();assert.equal(g.shots.length,8);
  assert(g.shots.every(q=>q.sting&&q.seek&&q.pierce===2&&Math.abs(dist(q,e)-127)<1e-6));
- frames(g,18);assert(g.hits>=13&&g.p.shield>=6)
+ frames(g,18);assert(g.hits>=13&&g.p.shield>=6*g.difficulty.shield-1e-8)
 }
 {
  const g=arena(11),p=g.p,e=enemy(g,-96);
  p.hp-=15;g.dash();frames(g,16);assert(g.waterDrop);assert.equal(p.hp,g.maxhp-15);
- frames(g,30,{x:-1,y:0});assert.equal(g.waterDrop,null);assert.equal(p.hp,g.maxhp-9);
+ frames(g,30,{x:-1,y:0});assert.equal(g.waterDrop,null);near(p.hp,g.maxhp-15+6*g.difficulty.heal);
  assert(e.slow>0&&e.hp<e.max);
  const h=arena(11);h.p.hp-=10;h.dash();frames(h,205);
  assert.equal(h.waterDrop,null);assert.equal(h.p.hp,h.maxhp-10);
@@ -128,7 +128,7 @@ for(let who=10;who<13;who++)for(let r=0;r<3;r++)for(let u=1;u<=3;u++){
  const g=evolve(who,r,u),e=enemy(g,160);
  if(who===10){
   for(let i=0;i<5;i++)g.hit(e,2,9);
-  near(g.p.shield,3);assert(e.slow>0);
+  near(g.p.shield,3*g.difficulty.shield);assert(e.slow>0);
   g.skill();assert.equal(g.shots.filter(q=>q.sting).length,8)
  }else if(who===11){
   g.dash();assert(g.waterDrop);g.skill();
@@ -163,16 +163,16 @@ for(let u=1;u<=3;u++){
   const g=evolve(10,2,u);
   for(let i=0;i<7;i++)g.fire({x:g.p.x+90,y:g.p.y},0,2,0,{bad:true});
   g.fire({x:g.p.x+207,y:g.p.y},0,2,0,{bad:true});
-  g.spec(.37);near(g.p.shield,(2+u)*3);
+  g.spec(.37);near(g.p.shield,(2+u)*3*g.difficulty.shield);
   assert.equal(g.shots.filter(q=>q.bad&&q.t===0).length,2+u);
   assert.equal(g.shots.filter(q=>q.sting&&q.seek&&q.d===22+3*u).length,5+2*u)
  }
  {
   const g=evolve(11,0,u),r=155+28*u;
   const a=enemy(g,r-2),b=enemy(g,-r-25);g.p.hp-=10;g.spec(.37);
-  near(g.maxhp-g.p.hp,9-u);near(a.max-a.hp,(32+u*11)*g.damage());
+  near(g.maxhp-g.p.hp,10-(u+1)*g.difficulty.heal);near(a.max-a.hp,(32+u*11)*g.damage());
   assert(a.slow>0);assert.equal(b.hp,b.max);
-  g.en=[];g.spec(2.36);near(g.maxhp-g.p.hp,9-u)
+  g.en=[];g.spec(2.36);near(g.maxhp-g.p.hp,10-(u+1)*g.difficulty.heal)
  }
  {
   const g=evolve(11,1,u),e=enemy(g,95);g.spec(.37);

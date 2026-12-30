@@ -73,10 +73,12 @@ for(let w of [1,5]){
  stage(g,'chest');frames(g,1);const paid=g.gold;
  assert(paid>=gold+4&&paid<=gold+6);frames(g,2);assert.equal(g.gold,paid);
  item(g,'coin');assert.equal(g.gold,paid+2);
- g.p.hp=g.maxhp-30;item(g,'heart');assert.equal(g.p.hp,g.maxhp-16);
- stage(g,'spring');frames(g,18);assert.equal(g.p.hp,g.maxhp-16);
- frames(g,18);assert.equal(g.p.hp,g.maxhp);const shield=g.p.shield;
- item(g,'heart');assert.equal(g.p.shield,shield+8);
+ g.p.hp=g.maxhp-30;item(g,'heart');const recovered=g.maxhp-30+14*g.difficulty.heal;
+ assert(abs(g.p.hp-recovered)<1e-8);
+ stage(g,'spring');frames(g,18);assert(abs(g.p.hp-recovered)<1e-8);
+ frames(g,18);assert(abs(g.p.hp-min(g.maxhp,recovered+Math.ceil(g.maxhp*.18)*g.difficulty.heal))<1e-8);
+ const shield=g.p.shield;g.p.hp=g.maxhp;
+ item(g,'heart');assert(abs(g.p.shield-(shield+8*g.difficulty.shield))<1e-8);
  stage(g,'nest');frames(g,35);const pet=g.field.hatch;
  assert(pet&&g.allies.includes(pet));assert.equal(g.pet,-1);
  frames(g,610);assert(!g.allies.includes(pet));assert.equal(g.field.hatch,null)
@@ -103,7 +105,8 @@ for(const success of [true,false]){
  if(success){
   g.hit(e,e.hp*4);frames(g,2);assert.equal(g.gold,gold+10)
  }else{
-  e.hp=e.max=10000;frames(g,510); // Isolate expiry even if auto-fire hits it.
+  e.hp=e.max=10000;g.org=[];g.en=[e];g.spawnDelay=100;
+  frames(g,510); // Isolate expiry from level choices during a dense wave.
   assert(e.hp>0);assert.equal(g.gold,gold)
  }
  assert.equal(g.field.hunt,null);assert(!g.en.includes(e))
@@ -144,7 +147,7 @@ for(const kind of ['relay','mirror']){
  const left=f[kind].t;
  g.go('pause');frames(g,60);assert.equal(f[kind].t,left);g.go('play');
  frames(g,360);assert.equal(f[kind],null);assert.equal(g.gold,gold);assert.equal(f.power,0);
- assert.equal(g.p.shield,kind==='mirror'?8:0);
+ assert(abs(g.p.shield-(kind==='mirror'?8*g.difficulty.shield:0))<1e-8);
  stage(g,kind);frames(g,32);assert(f[kind]);assert(!('field' in g.checkpoint(false)));
  g.start();assert.equal(g.field[kind],null);assert.equal(g.field.flash,null)
 }
@@ -162,7 +165,7 @@ for(let who=0;who<beasts.length;who++){
  const shield=g.p.shield;
  stage(g,'mirror');frames(g,19);frames(g,1,{x:1,y:0});frames(g,24);
  assert.equal(f.mirror,null);frames(g,8);
- assert(f.mirror);assert.equal(g.p.shield,shield+8);
+ assert(f.mirror);assert(abs(g.p.shield-(shield+8*g.difficulty.shield))<1e-8);
  for(let i=0;i<10;i++){
   const nest=stage(g,'nest');f.activate(g,nest);
   assert(f.hatch);assert.equal(f.hatch.k,20+f.hatch.id);helpers.add(f.hatch.id)

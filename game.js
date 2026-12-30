@@ -8,6 +8,15 @@ const contactTypes=['fire','poison','ranged','ranged','ranged','melee','melee','
 // Only use a skill when a living enemy can be affected. Melee, area and
 // ranged ultimates differ in reach. Manual casts still work without targets.
 const skillReach=[214,198,440,412,229,276,428,176,223,434,421,375,245];
+// Difficulty is a simulation policy, not a save-schema change. Keep the
+// original relaxed mode; standard/nightmare make swarms and mistakes matter.
+const difficultyTuning=[
+ {damage:.64,ifr:.78,heal:1,shield:1,shieldCap:1.5,mobHP:1,speed:.81,spawnGap:1,bonus:0,near:326,far:600,xp:1,bossGap:1,waveHeal:.34,bossHeal:.42},
+ {damage:1.32,ifr:.56,heal:.68,shield:.75,shieldCap:.90,mobHP:1.12,speed:1.12,spawnGap:.80,bonus:4,near:265,far:505,xp:.72,bossGap:.82,waveHeal:.17,bossHeal:.32},
+ {damage:1.85,ifr:.42,heal:.45,shield:.50,shieldCap:.65,mobHP:1.24,speed:1.38,spawnGap:.63,bonus:7,near:245,far:490,xp:.46,bossGap:.67,waveHeal:.12,bossHeal:.25}
+];
+const standardOpening={...difficultyTuning[1],damage:1.18,ifr:.64,heal:.78,shield:.82,bonus:3,xp:.82};
+const nightmareOpening={...difficultyTuning[2],damage:1.55,ifr:.51,heal:.55,shield:.58,spawnGap:.72,bonus:5,near:270,far:530,xp:.70};
 // Continue from the wave 20 endpoint across biome rotations.
 function endurance(heat,boss){
  const h=min(heat,40),tail=max(0,heat-40);
@@ -26,6 +35,7 @@ class Run{
  this.sprouts=[];this.waterDrop=null;this.leafSteps=0;this.nextConduit=0;this.honeyGlow=0;
  this.nextCue=Object.create(null);this.holdUntil=0;this.nextPose=0;this.nextMark=0
  }
+ get difficulty(){return this.diff===1&&this.wave<=2?standardOpening:this.diff===2&&this.wave<=3?nightmareOpening:(difficultyTuning[this.diff]||difficultyTuning[1])}
  get need(){return 23+this.level*8}
  get maxhp(){return this.p.base+(this.has(31)?32:0)+(this.has(34)?55:0)}
  get speed(){return min(465,this.p.speed*(1+(this.mod===2?.18:0)+(this.has(41)?.1:0)+(this.has(52)?.12:0)+(this.p.rage>0?.16:0)+(this.has(64)&&this.p.hp<=this.maxhp*.7?.15:0)))}
@@ -118,8 +128,8 @@ class Run{
  let text={x:e.x-14+rand()*28,y:e.y-(e===this.p?86:e.boss?103:36),s,c,size,t:.71,critical};
  if(this.texts.length<70){this.texts.push(text);if(typeof s==='number')e.label=text}
  }
- heal(n){let p=this.p;n=Math.min(this.maxhp-p.hp,n*(this.family(3)>=2?1.35:1));if(n<=0)return;p.hp+=n;this.pop(p,'+'+Math.ceil(n),'#8aff80');if(this.view==='play'&&this.family(3)>=4)this.blast(p,138,20+n,'#6cffab')}
- shield(n){this.p.shield=min(this.maxhp*1.5,this.p.shield+n*(this.family(3)>=2?1.35:1))}
+ heal(n){let p=this.p;n=Math.min(this.maxhp-p.hp,n*this.difficulty.heal*(this.family(3)>=2?1.35:1));if(n<=0)return;p.hp+=n;this.pop(p,'+'+Math.ceil(n),'#8aff80');if(this.view==='play'&&this.family(3)>=4)this.blast(p,138,20+n,'#6cffab')}
+ shield(n){this.p.shield=min(this.maxhp*this.difficulty.shieldCap,this.p.shield+n*this.difficulty.shield*(this.family(3)>=2?1.35:1))}
  tick(key,dt,gap,fn){let n=(this.clock[key]??.36)-dt;if(n<=0){n=gap;fn()}this.clock[key]=n}
  start(){
  this.bridge.save();this.clear();
@@ -130,7 +140,7 @@ class Run{
  Object.assign(this.p,{x:this.grade?W/2-132:W/2,y:this.grade?H/2+68:H/2,ifr:1.55,dash:0,dcd:0,scd:0,rage:this.has(43)?5:0,walk:false,hit:0,r:this.has(34)?23:19});
  this.p.shield=min(this.p.shield,40);this.shield((this.has(30)?22:0)+(this.graft(1)?35:0)+(this.who===7?22:0)+(this.graft(17)?30:0)+(this.graft(10)?55:0)+(this.has(67)?40:0));this.org.forEach(o=>o.cd=.12);
  if(this.grade){this.boss=this.spawn(bossModel(this.foe),false,W/2+166,H/2-32);this.timer=60}
- for(let i=0;i<5+min(18,Math.floor(this.wave/3));i++)this.spawn();
+ for(let i=0;i<5+min(18,Math.floor(this.wave/3))+this.difficulty.bonus+min(5,Math.floor(this.wave/5))*Number(this.diff>0);i++)this.spawn();
  if(!this.grade){for(let j of [-1,1])this.spawn(5,false,this.p.x+231*j,this.p.y+116*j)}
  this.hazard=6.7;this.meteor=3;this.spiral=4.2;
  if(this.mod===5)for(let i=0;i<2;i++)this.ally(this.who,999,3,2.26);
@@ -157,9 +167,10 @@ class Run{
  spawn(id=null,elite=false,x,y){
  if(this.en.length>98)return;
  if(id==null){let list=[5,5,6,6];if(this.wave>=2)list.push(7);if(this.wave>=4)list.push(8);if(this.wave>=7)list.push(9,9);id=rand()<.245?23+this.bossId:choice(list)}
- if(x==null)({x,y}=this.spawnPoint());
+ if(x==null)({x,y}=this.spawnPoint(this.difficulty.near,this.difficulty.far));
  x=clamp(x,X,W-X);y=clamp(y,Y,H-Y);
  let boss=id>=10&&id<23,k=boss?this.bossId:id>=23?id-18:id-5,n=min(20,this.wave),mode=[.76,1+n*.027,1.48+n*.055][this.diff],hp=mode*(boss?[1960,5650,11900,21500][k]:(14+n*2.7+n*n*.23)*[.79,1.22,.92,1.4,1.11,.83,1.03,1.32,.85][k]*(elite?2.45:1));
+ if(!boss)hp*=this.difficulty.mobHP;
  if(this.heat>0){
  // New chapters revisit the same arenas, while threat always increases.
  let h=this.heat;
@@ -168,7 +179,7 @@ class Run{
  if(this.mod===5)hp*=1.3;
  if(boss&&!this.rush)hp*=[1,1.37,1.74][this.diff];
  if(boss&&this.rush)hp*=[1.04,1.56,1.12,1.58,1.18,1.57,1.27,1.62][this.round];
- let e={id,x,y,uid:++this.uid,r:boss?46:elite?24:15,hp,max:hp,boss,elite,speed:(boss?50+k*7:[74,52,48,42,93,79,57,77,81][k]+n*2.65)*[.81,1.06,1.23][this.diff]*(.9+rand()*.21),act:boss?2.2:1+rand()*3,blink:0,slow:0,burn:0,venom:0,charge:0,vx:0,vy:0,mark:elite?roll(4):-1,step:0};
+ let e={id,x,y,uid:++this.uid,r:boss?46:elite?24:15,hp,max:hp,boss,elite,speed:(boss?50+k*7:[74,52,48,42,93,79,57,77,81][k]+n*2.65)*this.difficulty.speed*(.9+rand()*.21),act:boss?2.2:1+rand()*3,blink:0,slow:0,burn:0,venom:0,charge:0,vx:0,vy:0,mark:elite?roll(4):-1,step:0};
  if(this.heat>0)e.speed*=1+min(.42,this.heat*.009);
  if(!boss&&this.mod===2)e.speed*=1.3;
  if(e.mark===0)e.hp=e.max*=1.33;if(e.mark===1)e.speed*=1.31;this.en.push(e);return e
@@ -222,7 +233,7 @@ class Run{
  if(e.elite&&this.mod===1){this.heal(12);this.gold+=8;this.pop(p,'+8 金','#ffea77')}
  if(this.has(71)&&this.wkills%20===0){this.gold+=5;this.heal(5);this.pop(p,'+5 金','#ffdf61')}
  if(this.has(54)&&this.quest>=0&&this.kills-this.quest>=80){this.quest=-2;this.p.atk+=.3;this.gold+=45;this.notice('悬赏完成！ +45 金 · 伤害提升 30%')}
- if(!this.rush)this.drops.push({x:e.x,y:e.y,amt:e.boss?20:e.elite?7:1,age:0});this.fxAt(e,inkFx[kind]||'#fff3a4',e.boss?105:28,.36,'dust');if(this.who===1&&this.wkills%12===0)this.heal(3);
+ if(!this.rush)this.drops.push({x:e.x,y:e.y,amt:e.boss?20:e.elite?7:this.difficulty.xp,age:0});this.fxAt(e,inkFx[kind]||'#fff3a4',e.boss?105:28,.36,'dust');if(this.who===1&&this.wkills%12===0)this.heal(3);
  if(e.mark===2)for(let j of [-1,1])this.spawn(5,false,e.x+22*j,e.y);
  if(e.burn>0&&this.has(6))this.blast(e,82,24,'#ff8b38');
  }
@@ -263,8 +274,8 @@ class Run{
  hurt(n,enemy){
  let p=this.p;if(p.ifr>0||p.dash>0||p.rage>0&&this.has(28)||this.view!=='play')return;
  let arm=p.arm+(this.evo(22)?.08*this.phase:0)+(this.graft(19)?.18:0)+(this.has(33)?.14:0)+(this.has(19)?.18:0)+(this.evo(1)?this.phase*.095:0)+(this.evo(7)?min(this.phase*.12,this.gold*.005):0);
- n*=(1+.018*min(this.heat,40)+.009*max(0,this.heat-40))*(this.mod===3?1.35:1)*[.64,1,1.28][this.diff]*(1-min(.73,arm))*(this.has(27)?1.3:1)*(this.graft(5)?1.15:1);
- let s=min(p.shield,n);p.shield-=s;n=Math.ceil(n-s);p.hp-=n;p.hit=.26;p.ifr=.78;
+ n*=(1+.018*min(this.heat,40)+.009*max(0,this.heat-40))*(this.mod===3?1.35:1)*this.difficulty.damage*(1-min(.73,arm))*(this.has(27)?1.3:1)*(this.graft(5)?1.15:1);
+ let s=min(p.shield,n);p.shield-=s;n=Math.ceil(n-s);p.hp-=n;p.hit=.26;p.ifr=this.difficulty.ifr;
  this.incoming=enemy?angle(enemy,p):Math.atan2(-p.dy,-p.dx);
  this.contact(p,-1,false,true,n===0);this.pop(p,n?('−'+n):'格挡',n?'#ff8c8a':'#abfcff',23);this.rage(8);
  if(enemy?.mark===3)enemy.hp=min(enemy.max,enemy.hp+n*2);
@@ -618,8 +629,11 @@ class Run{
  this.rage(dt*(this.grade?3.52:1.32));
  if(p.dash>0||this.bridge.trail>=0&&p.walk)this.tick('track',dt,.032,()=>this.fxAt(p,p.dash>0?'#abffff':['#ffcb48','#d392ff','#5dffc6'][this.bridge.trail],12,.23,'trail'));
  this.spawnDelay-=dt;if(this.spawnDelay<=0){
- this.spawnDelay=this.grade?1.61:max(.19,.62-this.wave*.018-this.t*.0035);
+ const density=this.difficulty;
+ this.spawnDelay=this.grade?1.61*density.bossGap:max(.19,.62-this.wave*.018-this.t*.0035)*density.spawnGap;
  let more=this.grade?1:1+Number(this.wave>=5&&rand()<.52)+Number(this.wave>=12&&rand()<.54);
+ if(this.diff===1){if(this.grade?this.wave>=10:rand()<(this.wave>=3?.78:.52))more++}
+ if(this.diff===2){if(this.wave>3||rand()<.72)more++;if(!this.grade&&this.wave>=6&&rand()<.60)more++}
  for(let j=0;j<more;j++)this.spawn()
  }
  if(this.mod===0&&(this.meteor-=dt)<=0){this.meteor=3.1;this.warn(null,p,105,24)}
@@ -725,12 +739,12 @@ class Run{
  this.jam=-1;if(!this.rush)this.xp+=this.drops.reduce((sum,o)=>sum+o.amt,0)+8;
  
  let interest=min(this.has(57)?12:5,Math.floor(this.gold/(this.has(57)?5:10)))*(this.family(5)>=4?2:1);
- let n=(12+(this.rush?28:0)+(this.graft(12)?9:0)+(this.has(70)&&this.dodged?8:0)+Math.floor(this.wave*.52)+Math.floor(this.wkills*.115)+(this.who===2?5:0)+(this.has(51)?4:0)+interest);
+ let n=(12+(this.rush?28:0)+(this.graft(12)?9:0)+(this.has(70)&&this.dodged?8:0)+Math.floor(this.wave*.52)+Math.floor(this.wkills*.115*this.difficulty.xp)+(this.who===2?5:0)+(this.has(51)?4:0)+interest);
  this.pays=Math.ceil(n*(1+Number(this.has(50))*.2+(this.family(5)>=2?.2:0)+(this.has(55)?.55:0)+(this.has(58)?.6:0)+(this.evo(13)?.14*this.phase:0)));
  if(this.mod===0)this.pays+=16;
  this.cleared=this.rush?this.round+1:this.wave;
  if(this.endless)this.bridge.record?.(this.cleared,this.diff);
- this.gold+=this.pays;this.heal(this.maxhp*(this.grade?.42:this.diff===0?.34:.19));
+ this.gold+=this.pays;this.heal(this.maxhp*(this.grade?this.difficulty.bossHeal:this.difficulty.waveHeal));
  this.sound('win');if(this.grade)this.bridge.defeat?.(this.foe);let last=this.last;
  if(this.rush&&!last){let prev=this.level;this.level=[7,10,12,15,17,19,21][this.round];this.p.base+=3*(this.level-prev);this.heal(12);
  this.queue.push(this.level===10||this.level===15?'evolve':'grow')}

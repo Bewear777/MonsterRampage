@@ -2,6 +2,18 @@ const el=id=>document.getElementById(id);
 const originalArt=(id,v=-1)=>'art/m'+id+(v>=0?'_'+v:'')+'.webp',sprites={};
 const art=(id,v=-1)=>id>=27?newArt['m'+id+(v>=0?'_'+v:'')]:originalArt(id,v);
 const sprite=(id,v=-1)=>{let k=id+'/'+v;if(!sprites[k]){let img=new Image;img.src=art(id,v);sprites[k]=img}return sprites[k]};
+// Pre-scale ordinary enemy sprites for dense mobile crowds, with both facings.
+const swarmSprites={};
+function crowdSprite(id,flip){
+ const key=id+Number(flip)*100,source=sprite(id);
+ if(!source.naturalWidth)return null;
+ if(!swarmSprites[key]){
+  const c=document.createElement('canvas');c.width=c.height=72;
+  const x=c.getContext('2d');if(flip){x.translate(72,0);x.scale(-1,1)}
+  x.drawImage(source,0,0,72,72);swarmSprites[key]=c
+ }
+ return swarmSprites[key]
+}
 const organArt=i=>'art/o'+i+'.webp';
 const fields=['art/field.webp','art/ice.webp','art/maple.webp','art/astral.webp'].map(url=>{let m=new Image();m.src=url;return m});
 const paint=(()=>{
@@ -173,6 +185,19 @@ function setCamera(g){
 }
 function drawEntity(g,a,id,r,role=0){
  if(a.x<left-132||a.x>left+w/zoom+132||a.y<up-82||a.y>up+h/zoom+162)return;
+ // A crowded compatibility-mode wave keeps every actual monster visible,
+ // but avoids per-mob transform stacks, multiple shadows and redundant glows.
+ if(g.en.length>=45&&role===0&&!a.boss&&!a.elite&&(!gl||failed)){
+  const pic=crowdSprite(id,g.p.x<a.x-.1),s=r*2.53,y=a.y+((id===5)?r*.35:0)-abs(sin(g.t*8.46+a.uid))*2;
+  ctx.beginPath();ctx.ellipse(a.x,a.y+2,r,.42*r,0,0,tau);ctx.fillStyle='#19271860';ctx.fill();
+  if(pic)ctx.drawImage(pic,a.x-s/2,y-s*.937,s,s);
+  if(a.blink>0)circle(fx,a.x,y-r*.68,r*.66,'#fffada55');
+  if(a.freeze>0)circle(fx,a.x,y-r*.82,r,'#a4edff40','#d7ffff',2);
+  else if(a.burn>0)circle(fx,a.x,y-r*1.6,4,'#ffb32a');
+  else if(a.slow>0)circle(ctx,a.x,a.y,r,null,'#c6ffff',1.5);
+  if(a.hp<a.max&&a.blink>0)bar(fx,a.x,a.y-r*2.16,r*1.5,a.hp/a.max,'#ff7165');
+  return
+ }
  const held=g.t<a.poseUntil&&!prefersQuiet.matches;
  let hero=role===1,ally=role===2,t=held?a.struckAt:g.t,p=g.p,j=hero?(p.walk?sin(t*16):sin(t*4.1)*.44):sin(t*8.46+(a.uid||a.a)),bob=hero?(p.walk?abs(j)*4:j*1.48):ally?4+j*2.7:abs(j)*2;
  const attack=hero&&g.holdUntil>t&&p.dash<=0&&!prefersQuiet.matches?1:
@@ -484,7 +509,10 @@ function render(g){
  for(let i=-5;i<=5;i++){let b2=offset(e,b+.214*i,r*(.83+cos(i*13.97)*.15));circle(fx,b2.x,b2.y,8*life+2,'#ff8331aa','#fff4a74a',3)}}
  if(e.k==='bolt'||e.k==='line'){fx.beginPath();fx.moveTo(x,y);for(let i=1;i<=9;i++){let jitter=e.k==='line'||i===9?0:24;fx.lineTo(x+(e.to.x-x)*i/9+(rand()-.5)*jitter,y+(e.to.y-y)*i/9+(rand()-.5)*jitter)}fx.lineWidth=7;fx.strokeStyle=e.c;fx.stroke();fx.strokeStyle='white';fx.lineWidth=2;fx.stroke()}
  fx.globalAlpha=1}
- for(let f of g.texts){if(!visible(f,100))continue;fx.globalAlpha=min(1,f.t*3);const punch=f.critical&&!prefersQuiet.matches?1+.23*max(0,(f.t-.54)/.17):1;
+ let crowdLabels=0;
+ for(let f of g.texts){if(!visible(f,100))continue;
+ if(g.en.length>=45&&typeof f.s==='number'&&!f.critical&&crowdLabels++>=24)continue;
+ fx.globalAlpha=min(1,f.t*3);const punch=f.critical&&!prefersQuiet.matches?1+.23*max(0,(f.t-.54)/.17):1;
  label(fx,f.critical?'暴击 '+f.s:f.s,f.x,f.y,f.c,f.size*punch);fx.globalAlpha=1}
  if(p.rage>0){let aura=fx.createRadialGradient(p.x,p.y,110,p.x,p.y,max(w,h)/zoom*.65);aura.addColorStop(0,'#ff853000');aura.addColorStop(1,'#ff834538');fx.fillStyle=aura;fx.fillRect(left,up,w/zoom,h/zoom)}
  if(g.boss){let b=g.boss;if(b.x<left+20||b.x>left+w/zoom-20||b.y<up||b.y>up+h/zoom){let a=angle(p,b),r=min(w/zoom,h/zoom)*.38,x=clamp(p.x+cos(a)*r,left+19,left+w/zoom-19),y=clamp(p.y+sin(a)*r,up+72,up+h/zoom-40);circle(fx,x,y,18,'#602527','#ffce46',2);label(fx,'王',x,y+5,'#fff8cd',14)}}

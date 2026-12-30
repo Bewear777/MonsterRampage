@@ -63,7 +63,7 @@ class Pages:
             return route.abort()
         return route.fulfill(path=file)
 
-    def open(self, version='2.3'):
+    def open(self, version='2.4'):
         response = self.page.goto(SITE)
         assert response.status == 200 and self.page.url == SITE
         assert version in self.page.title(), self.page.title()
@@ -270,7 +270,7 @@ def upgrade(browser, previous):
         for key, value in old.items():
             assert now[key] == (mode if key == 'mode' else value), (mode, key)
     site.close()
-    print('PASS 2.2 to 2.3, all three real slots, equipment, gene, evolution, mute, volume and shake', flush=True)
+    print('PASS 2.2 to 2.4, all three real slots, equipment, gene, evolution, mute, volume and shake', flush=True)
 
 
 def new_squad(p, click, last=12):
