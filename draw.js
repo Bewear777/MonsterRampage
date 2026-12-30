@@ -74,7 +74,7 @@ function init(){
  }catch(err){failed=true;gl=null;canvas.style.visibility='hidden'}
 }
 function change(){
- w=innerWidth;h=innerHeight;dpr=min(devicePixelRatio||1,1.85,Math.sqrt(2600000/(w*h)));
+ w=gameScreen.width;h=gameScreen.height;dpr=min(devicePixelRatio||1,1.85,Math.sqrt(2600000/(w*h)));
  const style=getComputedStyle(document.documentElement);
  [safeL,safeR,safeT,safeB]=['l','r','t','b'].map(edge=>parseFloat(style.getPropertyValue('--safe-'+edge))||0);
  for(let c of [ground,top]){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}
@@ -97,7 +97,7 @@ function sh(c,x,y,r){
 }
 function label(c,s,x,y,color,size){c.font='900 '+size+'px system-ui,"Noto Sans CJK SC",sans-serif';c.fillStyle=color;c.strokeStyle='#38201bd4';c.lineWidth=3.4;c.textAlign='center';c.lineJoin='round';c.strokeText(s,x,y);c.fillText(s,x,y)}
 function setCamera(g){
- if(!w||w!==innerWidth||h!==innerHeight)change();
+ if(!w||w!==gameScreen.width||h!==gameScreen.height)change();
  const p=g.p,b=g.boss,distBoss=b?dist(b,p):0;
  const snap=focusRun!==g||focusWave!==g.wave||focusT>g.t||prefersQuiet.matches;
  const dt=clamp(g.t-focusT,0,.18),ease=snap?1:1-Math.exp(-dt*10.4);
@@ -106,7 +106,8 @@ function setCamera(g){
  // carry the hero under the top HUD or touch controls at a corner.
  const targetZoom=max(w/(W-80),h/(H-80),baseZoom*(1-.12*clamp((distBoss-180)/310,0,1)));
  zoom+=(targetZoom-zoom)*(snap?1:1-Math.exp(-dt*4));
- const vx=w/zoom,vy=h/zoom,sh=prefersQuiet.matches?0:min(5,g.shake);
+ const vx=w/zoom,vy=h/zoom,sh=prefersQuiet.matches?0:
+  min(6,g.shake)*[0,.26,.50][profile.shake]/zoom;
  const ahead=p.walk?min(54,vy*.088):0;
  let dx=b?clamp((b.x-p.x)*.39,-vx*.17,vx*.17):p.dx*ahead;
  let dy=b?clamp((b.y-p.y)*.33,-vy*.11,vy*.11):p.dy*ahead*.66;
@@ -120,7 +121,9 @@ function setCamera(g){
  cyTop=clamp(cyTop+(ty-cyTop)*ease,p.y-vy+foot,p.y-head);
  cx=clamp(cx,X-sideL,W-X-vx+sideR);
  cyTop=clamp(cyTop,Y-head,H-Y-vy+foot);
- left=cx+(rand()-.5)*sh;up=cyTop+(rand()-.5)*sh;
+ const phase=(g.t-g.kickTime)*79;
+ left=cx+sh*(cos(g.kickAngle)*cos(phase)-.32*sin(phase));
+ up=cyTop+sh*(sin(g.kickAngle)*cos(phase)+.25*sin(phase));
  for(let c of [ctx,fx]){c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,c.canvas.width,c.canvas.height);c.setTransform(dpr*zoom,0,0,dpr*zoom,-left*dpr*zoom,-up*dpr*zoom);c.lineCap='round';c.lineJoin='round'}
  if(gl&&!failed){
  if(resized){gl.setPixelRatio(light?1:min(1.58,dpr));gl.setSize(w,h,false);resized=false}
@@ -131,9 +134,14 @@ function setCamera(g){
 }
 function drawEntity(g,a,id,r,role=0){
  if(a.x<left-132||a.x>left+w/zoom+132||a.y<up-82||a.y>up+h/zoom+162)return;
- let hero=role===1,ally=role===2,t=g.t,p=g.p,j=hero?(p.walk?sin(t*16):sin(t*4.1)*.44):sin(t*8.46+(a.uid||a.a)),bob=hero?(p.walk?abs(j)*4:j*1.48):ally?4+j*2.7:abs(j)*2;
- const attack=hero&&g.swing>0?sin(g.swing/.24*pi):0;
- const flinch=hero?sin(p.hit/.26*pi):a.blink>0?sin(a.blink/.106*pi):0;
+ const held=g.t<a.poseUntil&&!prefersQuiet.matches;
+ let hero=role===1,ally=role===2,t=held?a.struckAt:g.t,p=g.p,j=hero?(p.walk?sin(t*16):sin(t*4.1)*.44):sin(t*8.46+(a.uid||a.a)),bob=hero?(p.walk?abs(j)*4:j*1.48):ally?4+j*2.7:abs(j)*2;
+ const attack=hero&&g.holdUntil>t&&p.dash<=0&&!prefersQuiet.matches?1:
+  hero&&g.swing>0?sin(g.swing/.24*pi):0;
+ const flinch=hero?sin(p.hit/.26*pi):held?1:a.blink>0?sin(a.blink/.106*pi):0;
+ // Move just the mesh, never shift combat positions or the joystick.
+ const recoil=!prefersQuiet.matches&&a.blink>0&&a.stagger?a.stagger*flinch:0;
+ const rx=recoil?cos(a.strikeDir)*recoil:0,ry=recoil?sin(a.strikeDir)*recoil:0;
  const kick=attack*([0,5,6,10].includes(g.weaponKind)?1:-.68);
  const lunge=kick?cos(g.strike)*kick:0;
  const leap=hero?sin(g.cast/.56*pi)*9+(g.emerge>0?sin(g.emerge/1.28*pi)*11:0):0;
@@ -147,14 +155,14 @@ function drawEntity(g,a,id,r,role=0){
  if(p.hit>0){fx.globalAlpha=p.hit*2;circle(fx,p.x,p.y-r*.7,r*1.15,'#ff453d54','#ffcbc0',5);fx.globalAlpha=1}
  fx.fillStyle='#fff5a2';fx.strokeStyle='#644215';fx.lineWidth=2;fx.beginPath();let y=p.y-r*2.66+sin(t*4)*2;fx.moveTo(p.x,y);fx.lineTo(p.x-8,y-10);fx.lineTo(p.x+8,y-10);fx.closePath();fx.fill();fx.stroke();
  }else if(!ally&&!a.boss&&(a.hp<a.max||a.elite))bar(fx,a.x,a.y-r*2.16,r*1.5,a.hp/a.max,a.elite?'#ffc547':'#ff7165');
- if(a.blink>0){fx.globalAlpha=a.blink*4;circle(fx,a.x,a.y-r*.68,r*.84,'#fffada');fx.globalAlpha=1}
+ if(a.blink>0){fx.globalAlpha=a.blink*(prefersQuiet.matches?1.8:3.7);circle(fx,a.x,a.y-r*.68,r*.84,'#fffada');fx.globalAlpha=1}
  if(a.burn>0)for(let j=0;j<3;j++)circle(fx,a.x-10+10*j,a.y-r*(1.4+(t*3+j*.246)%1),3+2*sin(t*16+j),'#ffb32a','#ff6f1a',1.8);
  if(a.freeze>0)circle(fx,a.x,a.y-r*.82,r*1.12,'#a4edff68','#d7ffff',3);
  if(a.slow>0)circle(ctx,a.x,a.y,r,'#5debff66','#c6ffff',2.1);
  if(a.boss&&a.guard>0)circle(fx,a.x,a.y-r*.89,r*1.22,'#ffb11a24','#ffe080',3.3);
  if(!gl||failed){
  let v=hero?g.route:-1,img=sprite(id,v),s=r*(hero?2.74:2.53),f=hero?p.dx:p.x-a.x;
- if(img.naturalWidth){ctx.save();ctx.translate(a.x+lunge*6,a.y-bob+(!hero&&a.id===5?r*.35:0));ctx.rotate(j*.044+flinch*.12+lunge*.12);ctx.scale(f<-.1?-1:1,1-flinch*.09);if(hero)Models.harness(ctx,g,r);ctx.drawImage(img,-s/2,-s*(a.boss?.838:.937),s,s);ctx.restore()}
+ if(img.naturalWidth){ctx.save();ctx.translate(a.x+lunge*6+rx,a.y+ry-bob+(!hero&&a.id===5?r*.35:0));ctx.rotate(j*.044+flinch*.12+lunge*.12);ctx.scale(f<-.1?-1:1,1-flinch*.09);if(hero)Models.harness(ctx,g,r);ctx.drawImage(img,-s/2,-s*(a.boss?.838:.937),s,s);ctx.restore()}
  if(hero)Models.overlay(fx,g,r,bob,j,flinch,lunge);
  return
  }
@@ -182,7 +190,7 @@ function drawEntity(g,a,id,r,role=0){
  mesh=pool[index];mesh.visible=true}
  let flip=hero?p.dx:p.x-a.x,look=hero?clamp(flip*.36,-.28,.28):clamp(flip*.01,-1.13,1.13);
  let scale=r*(hero?.834:ally?.752:.95);
- mesh.position.set(a.x+lunge*6,bob,a.y/sy);
+ mesh.position.set(a.x+lunge*6+rx,bob,(a.y+ry)/sy);
  mesh.scale.set(scale*(1+flinch*.077),scale*(1+.04*j-flinch*.12+attack*.05),scale);
  mesh.rotation.set((hero?(p.dash>0?-.28:-.48):-.17)+kick*.13-flinch*.13,look,(hero&&p.walk?-.09*p.dx:-j*.056)-lunge*.13+flinch*.13,'YXZ')
 }
@@ -272,6 +280,62 @@ function characterFx(g){
  }
 }
 
+// Small screen-space accents stay centred on the contact point. One path
+// batches all the shards for a hit. Enemy bullets and warnings stay visible.
+function contactFx(g){
+ const quiet=prefersQuiet.matches;
+ for(const hit of g.impacts){
+  if(!visible(hit,82))continue;
+  const age=g.t-hit.at,life=clamp(age/hit.life,0,1);
+  if(life>=1)continue;
+  const freeze=quiet?0:hit.stop*.68;
+  const progress=clamp((age-freeze)/(hit.life-freeze),0,1);
+  const ease=1-(1-progress)*(1-progress);
+  const size=(hit.big?1.25:1)*clamp(1/zoom,.83,1.32);
+  fx.save();fx.translate(hit.x,hit.y);fx.rotate(hit.dir);fx.scale(size,size);
+  const opacity=quiet?.43:1;
+  if(!quiet&&hit.close&&life<.83){
+   // The blade travels through the point of contact, never across the HUD.
+   fx.globalAlpha=.86*(1-progress);fx.beginPath();
+   fx.moveTo(-19,-23);fx.quadraticCurveTo(17,-6,15,28);
+   fx.quadraticCurveTo(11,-4,-19,-23);fx.fillStyle=hit.color;fx.fill();
+   fx.beginPath();fx.moveTo(-19,-23);fx.quadraticCurveTo(15,-6,15,28);
+   fx.strokeStyle='#fffce4';fx.lineWidth=2;fx.stroke()
+  }
+  if(hit.big){
+   fx.globalAlpha=opacity*(1-ease)*.88;
+   circle(fx,0,0,10+ease*25,null,hit.color,2.6*(1-progress)+.1)
+  }
+  if(!quiet){
+   const count=hit.big?9:5,spread=hit.hero||hit.crit?tau:4.2;
+   fx.globalAlpha=1-progress;fx.beginPath();
+   for(let i=0;i<count;i++){
+    const angle=spread*((i+.5)/count-.5)+.18*sin(hit.seed+i*4.7);
+    const dx=cos(angle),dy=sin(angle),r=6+ease*(16+10*sin(i*8.1+hit.seed));
+    const len=(hit.big?13:9)*(1-progress),width=(i%2?1.4:2.5)*(1-progress);
+    fx.moveTo(dx*r-dy*width,dy*r+dx*width);
+    fx.lineTo(dx*(r+len),dy*(r+len));
+    fx.lineTo(dx*r+dy*width,dy*r-dx*width);
+    fx.lineTo(dx*(r-3),dy*(r-3));fx.closePath()
+   }
+   fx.fillStyle=hit.color;fx.fill()
+  }
+  // Keep a white core on just the first few frames. Fire, ice and
+  // lightning take their colours from the damage source, even on a kill.
+  if(age<.115){
+   fx.globalAlpha=opacity*min(1,(.115-age)*21);
+   fx.rotate(hit.seed*.3);fx.beginPath();
+   for(let k=0;k<8;k++){
+    const a=k*pi/4,r=(k%2?3.4:k%4?9:13)*(1-progress*.75);
+    fx.lineTo(r*cos(a),r*sin(a))
+   }
+   fx.closePath();fx.lineWidth=2.4;fx.strokeStyle=hit.color;fx.stroke();
+   fx.fillStyle='#fffee7';fx.fill()
+  }
+  fx.restore()
+ }
+}
+
 function render(g){
  let p=g.p,t=g.t;setCamera(g);biome(g.bossId);
  landscape(g);
@@ -318,6 +382,7 @@ function render(g){
  for(let a of g.allies)entities.push([a,a.id===23?23:beastId(a.id),a.k>=20?19+g.petLv*1.4:14,2]);entities.sort((a,b)=>a[0].y-b[0].y);
  for(let args of entities)drawEntity(g,...args);
  if(gl&&!failed)gl.render(scene,cam);
+ contactFx(g);
  for(let q of g.shots)if(visible(q,56))shot(q,fx);
  characterFx(g);
  if(g.evo(10)||g.has(9))for(let k of [3,0]){let n=k===3?g.evo(10)?1+g.phase:0:g.has(9)?3:0;for(let i=0;i<n;i++){let b=offset(p,t*3.1+i*tau/n,k===3?99:129);circle(fx,b.x,b.y,12,inkFx[k],'#fff4c1',3);circle(fx,b.x,b.y,5,'#fff')}}
@@ -332,7 +397,8 @@ function render(g){
  for(let i=-5;i<=5;i++){let b2=offset(e,b+.214*i,r*(.83+cos(i*13.97)*.15));circle(fx,b2.x,b2.y,8*life+2,'#ff8331aa','#fff4a74a',3)}}
  if(e.k==='bolt'||e.k==='line'){fx.beginPath();fx.moveTo(x,y);for(let i=1;i<=9;i++){let jitter=e.k==='line'||i===9?0:24;fx.lineTo(x+(e.to.x-x)*i/9+(rand()-.5)*jitter,y+(e.to.y-y)*i/9+(rand()-.5)*jitter)}fx.lineWidth=7;fx.strokeStyle=e.c;fx.stroke();fx.strokeStyle='white';fx.lineWidth=2;fx.stroke()}
  fx.globalAlpha=1}
- for(let f of g.texts){if(!visible(f,100))continue;fx.globalAlpha=min(1,f.t*3);label(fx,f.s,f.x,f.y,f.c,f.size);fx.globalAlpha=1}
+ for(let f of g.texts){if(!visible(f,100))continue;fx.globalAlpha=min(1,f.t*3);const punch=f.critical&&!prefersQuiet.matches?1+.23*max(0,(f.t-.54)/.17):1;
+ label(fx,f.critical?'暴击 '+f.s:f.s,f.x,f.y,f.c,f.size*punch);fx.globalAlpha=1}
  if(p.rage>0){let aura=fx.createRadialGradient(p.x,p.y,110,p.x,p.y,max(w,h)/zoom*.65);aura.addColorStop(0,'#ff853000');aura.addColorStop(1,'#ff834538');fx.fillStyle=aura;fx.fillRect(left,up,w/zoom,h/zoom)}
  if(g.boss){let b=g.boss;if(b.x<left+20||b.x>left+w/zoom-20||b.y<up||b.y>up+h/zoom){let a=angle(p,b),r=min(w/zoom,h/zoom)*.38,x=clamp(p.x+cos(a)*r,left+19,left+w/zoom-19),y=clamp(p.y+sin(a)*r,up+72,up+h/zoom-40);circle(fx,x,y,18,'#602527','#ffce46',2);label(fx,'王',x,y+5,'#fff8cd',14)}}
 }

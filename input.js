@@ -33,9 +33,9 @@ function resetStick(){
  if(id!==null&&battle.hasPointerCapture(id))battle.releasePointerCapture(id);
  node.removeAttribute('style');node.firstElementChild.style.transform=''
 }
-function resetInput(){sticky={};resetStick()}
+function resetInput(){sticky={};resetStick();endVolume()}
 function doJoy(e){
- let x=e.clientX-joy.ox,y=e.clientY-joy.oy,d=hyp(x,y),r=joy.range;
+ let pt=gameScreen.point(e),x=pt.x-joy.ox,y=pt.y-joy.oy,d=hyp(x,y),r=joy.range;
  // Ignore thumb jitter while standing on a map interaction.
  let f=d<r*.15?0:1/max(d,r);
  joy.x=x*f;joy.y=y*f;
@@ -43,18 +43,20 @@ function doJoy(e){
 }
 function startJoystick(e){
  if(game?.view!=='play'||e.target.closest('button')||joy.id!==null||e.button!==0)return;
+ const {x,y}=gameScreen.point(e);
  if(e.pointerType==='touch'||e.pointerType==='pen'){
    document.body.classList.add('touch');
-   if(e.clientX>innerWidth/2||e.clientY<el('hud').querySelector('.life').getBoundingClientRect().bottom)return
+   const life=el('hud').querySelector('.life');
+   if(x>gameScreen.width/2||y<life.offsetTop+life.offsetHeight)return
  }
  let node=el('stick');
  node.style.display='block';
  let r=node.offsetWidth*.5,bounds=getComputedStyle(node);
  let inset=side=>parseFloat(bounds.getPropertyValue('--safe-'+side))||0;
  // Clamp the drawn ring, but measure movement from the real touch point.
- joy.id=e.pointerId;joy.ox=e.clientX;joy.oy=e.clientY;joy.range=r*.72;
- node.style.left=clamp(e.clientX-r,inset('l')+6,innerWidth-inset('r')-2*r-6)+'px';
- node.style.top=clamp(e.clientY-r,inset('t')+6,innerHeight-inset('b')-2*r-6)+'px';
+ joy.id=e.pointerId;joy.ox=x;joy.oy=y;joy.range=r*.72;
+ node.style.left=clamp(x-r,inset('l')+6,gameScreen.width-inset('r')-2*r-6)+'px';
+ node.style.top=clamp(y-r,inset('t')+6,gameScreen.height-inset('b')-2*r-6)+'px';
  el('battle').setPointerCapture(joy.id);doJoy(e)
 }
 function trigger(key){
@@ -73,9 +75,11 @@ function handle(cmd){
  if(a==='close'){if(g)display(g.view);else hideSheet();return}
  if(a==='settings'){settings();return}
  if(a==='trail'){profile.trail=i;save();settings();return}
- if(a==='full'){try{let prom=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();prom?.then(settings).catch(()=>note('当前浏览器不允许全屏'))}catch{note('当前浏览器不允许全屏')}return}
+ if(a==='full'){
+ gameScreen.toggle().then(ok=>{if(!ok)note(gameScreen.full?'浏览器未能退出全屏':'当前使用窗口模式，仍可正常操作')});return
+ }
  if(a==='book'){guide(i||0);return}
- if(a==='audio'){profile.audio=!profile.audio;save();if(!profile.audio)music.pause();else awake();nav();if(activeModal==='settings')settings();else if(g?.view==='play')setupHUD();else if(g)display(g.view);return}
+ if(a==='audio'){profile.audio=!profile.audio;save();if(profile.audio)awake();syncAudio();nav();if(activeModal==='settings')settings();else if(g?.view==='play')setupHUD();else if(g)display(g.view);return}
  if(a==='start'){
  if(currentSave()){confirmReplace(currentSave());return}
  start();return}
@@ -104,21 +108,53 @@ function handle(cmd){
  if(a==='sellOk'){g.sell(i);return}
 }
 document.addEventListener('click',e=>{
- if(turnNeeded())return;
  let button=e.target.closest('button');if(!button||button.disabled)return;
  let cmd=button.dataset.do;if(!cmd)return;
  if(cmd==='skill'||cmd==='dash'){if(e.detail===0)trigger(cmd);return}
- if(cmd!=='audio'){awake();sound()}handle(cmd)
+ if(cmd!=='audio'){awake();sound()}
+ const launch=['resumeRun','new','again'].includes(cmd)||(cmd==='start'&&!currentSave());
+ if(launch&&gameScreen.handheld&&e.isTrusted&&e.detail>0&&e.pointerType!=='mouse')gameScreen.enter();
+ handle(cmd)
 });
+// Some mobile browsers tap a transformed range correctly but ignore a drag
+// along its rotated axis. Preserve keyboard input and native landscape behavior.
+let volumeDrag=null;
+function slideVolume(e){
+ const {node,top,height}=volumeDrag;
+ const t=clamp((e.clientY-top-8)/(height-16),0,1),old=node.value;
+ node.value=Number(node.min)+t*(node.max-node.min);
+ if(node.value!==old)node.dispatchEvent(new Event('input',{bubbles:true}))
+}
+function endVolume(released=false){
+ if(!volumeDrag)return;
+ const {id,node}=volumeDrag;volumeDrag=null;
+ if(node.hasPointerCapture(id))node.releasePointerCapture(id);
+ // A normal release previews the selected level. Interruptions only persist it:
+ // the settings change handler would otherwise resume audio on focus loss.
+ if(released&&node.isConnected&&!document.hidden&&document.hasFocus())
+  node.dispatchEvent(new Event('change',{bubbles:true}));
+ else save()
+}
 document.addEventListener('pointerdown',e=>{
- if(turnNeeded()||e.button!==0)return;
+ if(e.button!==0)return;
+ if(gameScreen.rotated&&e.target.id==='effectsVolume'&&!volumeDrag){
+   e.preventDefault();
+   const node=e.target,{top,height}=node.getBoundingClientRect();
+   node.setPointerCapture(e.pointerId);volumeDrag={id:e.pointerId,node,top,height};
+   slideVolume(e);return
+ }
  if(e.target.closest('#controls button')){e.preventDefault();trigger(e.target.closest('button').dataset.do)}
  else if(e.target.closest('#battle'))startJoystick(e)
 });
-window.addEventListener('pointermove',e=>{if(joy.id===e.pointerId)doJoy(e)});
-for(let ev of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(ev,e=>{if(joy.id===e.pointerId)resetStick()});
+window.addEventListener('pointermove',e=>{
+ if(joy.id===e.pointerId)doJoy(e);
+ if(volumeDrag?.id===e.pointerId)slideVolume(e)
+});
+for(let ev of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(ev,e=>{
+ if(joy.id===e.pointerId)resetStick();
+ if(volumeDrag?.id===e.pointerId)endVolume(ev==='pointerup')
+});
 window.addEventListener('keydown',e=>{
- if(turnNeeded())return;
  let k=e.code;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k)&&game?.view==='play')e.preventDefault();
  if(e.repeat)return;
  if(k==='Escape'||k==='KeyP'){if(game?.view==='play')openPause();else if(['book','settings','peek','outfit','sell','overwrite'].includes(activeModal))handle('close');else if(game&&['pause','status','gate'].includes(game.view))handle('back');return}
@@ -128,24 +164,18 @@ window.addEventListener('keydown',e=>{
  if(k==='KeyE'||k==='KeyJ')trigger('skill')}
 });
 window.addEventListener('keyup',e=>delete sticky[e.code]);
-window.addEventListener('blur',()=>{resetInput();openPause()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){resetInput();openPause();music.pause()}else if(game&&profile.audio)awake()});
-// Rotation works without an orientation-lock or fullscreen API.
-const portrait=matchMedia('(orientation: portrait)');
-const touchScreen=matchMedia('(pointer:coarse), (hover:none)');
-const turnNeeded=()=>mobile&&portrait.matches&&touchScreen.matches;
-function syncViewport(){
- let rotate=turnNeeded();
- if(rotate){
-   resetInput();openPause();
-   el('turnHint').textContent=game?.view==='pause'?'战斗已暂停，横屏后点「继续战斗」。':'左手移动，右手冲刺和释放专属技。'
- }
- el('stage').inert=rotate;el('rotate').hidden=!rotate;
- if(game&&!rotate)paint.change()
-}
-window.addEventListener('resize',syncViewport);
-window.addEventListener('pageshow',syncViewport);
-portrait.addEventListener?.('change',syncViewport);
-touchScreen.addEventListener?.('change',syncViewport);
+for(const ev of ['blur','pagehide'])window.addEventListener(ev,()=>{resetInput();openPause()});
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){resetInput();openPause();syncAudio()}
+ else if(game&&profile.audio)awake()
+});
+gameScreen.onResize=changed=>{
+ if(changed)resetInput()
+ if(game)paint.change()
+};
+gameScreen.onFullscreen=()=>{
+ endVolume();nav();
+ if(activeModal==='settings')settings()
+};
 document.addEventListener('contextmenu',e=>e.preventDefault());
-showCamp();syncViewport();
+showCamp();

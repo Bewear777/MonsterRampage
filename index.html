@@ -4,11 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#183c3c">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="description" content="十只怪兽，三十条进化路线。挑战 20 波冒险、8 场首领连战和无尽模式。">
-<title>怪兽大暴走 2.1</title>
+<title>怪兽大暴走 2.2 · 全屏打击版</title>
 <link rel="icon" href="art/m14.webp">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2.2">
 </head>
 <body>
 <main id="stage">
@@ -28,15 +29,16 @@
 <div id="modal" hidden></div>
 <div id="toast" role="status"></div>
 </main>
-<aside id="rotate" hidden role="status"><img src="art/logo.webp" alt="怪兽大暴走"><div class="turn-phone" aria-hidden="true"></div><h2>请将手机横过来</h2><p id="turnHint">横屏畅玩，左手移动，右手冲刺和释放专属技。</p></aside>
+<script src="viewport.js?v=2.2"></script>
 <script src="three.min.js"></script>
 <script src="models.js"></script>
 <script src="data.js"></script>
-<script src="game.js"></script>
+<script src="game.js?v=2.2"></script>
 <script src="encounters.js"></script>
 <script src="terrain.js"></script>
-<script src="draw.js"></script>
+<script src="draw.js?v=2.2"></script>
 <script src="icons.js"></script>
-<script src="ui.js"></script>
-<script src="input.js"></script>
+<script src="audio.js?v=2.2"></script>
+<script src="ui.js?v=2.2"></script>
+<script src="input.js?v=2.2"></script>
 </body></html>

@@ -2,6 +2,9 @@ const min=Math.min,max=Math.max,abs=Math.abs,rand=Math.random,pi=Math.PI,tau=pi*
 function drawN(arr,n=3){let pool=arr.slice(),out=[];while(pool.length&&out.length<n){let v=choice(pool);out.push(v);pool=pool.filter(x=>x!==v)}return out}
 const W=2840,H=1768,X=72,Y=57;
 const inkFx=['#ff883d','#c881ff','#ffdf55','#b9acff','#48f8bc','#fff2c0','#ffbe65','#72fbff','#88dfff','#fff6bd','#8affdc','#ffdf71','#ff9260','#8cc8ff','#b56eff'];
+// Select sound by the actual damage source, not by the equipped starter.
+const contactTypes=['fire','poison','ranged','ranged','ranged','melee','melee','thunder',
+ 'ice','ranged','melee','ranged','fire','ranged','ranged'];
 // Continue from the wave 20 endpoint across biome rotations.
 function endurance(heat,boss){
  const h=min(heat,40),tail=max(0,heat-40);
@@ -15,7 +18,10 @@ class Run{
  this.p.atk=0;this.p.rate=0;this.p.arm=0;this.p.mag=0;this.p.haste=1;
  this.org=[{id:b[9],star:1,cd:0}];this.gen=[];this.grafts=[];this.route=-1;this.phase=0;this.pet=-1;this.petLv=0;this.extra=0;this.trial=false;this.quest=-1;this.queue=[];this.pays=0;this.bag=[];this.discovery=[];this.uid=0;this.view='new';this.clear()
  }
- clear(){this.en=[];this.shots=[];this.drops=[];this.circles=[];this.allies=[];this.fx=[];this.texts=[];this.traps=[];this.clock={};this.boss=null;this.jam=-1;this.jt=0;this.dashHit=new Set();this.shake=0;this.jam=-1}
+ clear(){this.en=[];this.shots=[];this.drops=[];this.circles=[];this.allies=[];this.fx=[];this.texts=[];this.traps=[];this.clock={};this.boss=null;this.jam=-1;this.jt=0;this.dashHit=new Set();
+ this.shake=0;this.kickTime=0;this.kickAngle=0;this.nextKick=0;this.impacts=[];
+ this.nextCue=Object.create(null);this.holdUntil=0;this.nextPose=0;this.nextMark=0
+ }
  get need(){return 23+this.level*8}
  get maxhp(){return this.p.base+(this.has(31)?32:0)+(this.has(34)?55:0)}
  get speed(){return min(465,this.p.speed*(1+(this.mod===2?.18:0)+(this.has(41)?.1:0)+(this.has(52)?.12:0)+(this.p.rage>0?.16:0)+(this.has(64)&&this.p.hp<=this.maxhp*.7?.15:0)))}
@@ -55,12 +61,57 @@ class Run{
  sound(key){this.bridge.sound(key)}
  notice(s){this.bridge.note(s)}
  fxAt(e,color,r=42,life=.35,k='ring',to=null){if(this.fx.length<220)this.fx.push({x:e.x,y:e.y,c:color,r,k,d:life,t:life,to:to?{x:to.x,y:to.y}:null})}
- pop(e,s,c='#fff6da',size=17){
+ kickScreen(strength,direction){
+ // Coalesce simultaneous hits. Damage to the hero can override a light kick.
+ if(this.t<this.nextKick&&strength<5&&!(strength>=2.7&&this.lastKick<2.7))return;
+ this.lastKick=strength;
+ this.kickTime=this.t;this.kickAngle=direction;this.shake=strength;
+ this.nextKick=this.t+(strength<2.7?.28:strength>=5?.24:.17)
+ }
+ contact(e,kind,crit,hero=false,block=false){
+ const p=this.p,dx=e.x-p.x,dy=e.y-p.y;
+ if(!hero&&dx*dx+dy*dy>760*760)return;
+ const source=contactTypes[kind]||'ranged';
+ const cue=hero?(block?'block':'hurt'):e.boss?'boss':crit?'crit':source;
+ // Voice limits also exist at the mixer, in audio time. This first gate
+ // prevents a single area attack from submitting dozens of identical hits.
+ if(this.t>=(this.nextCue[cue]??0)){
+ this.nextCue[cue]=this.t+(cue==='boss'?.115:cue==='crit'?.09:.056);
+ this.sound(cue)
+ }
+ const close=source==='melee',big=hero||e.boss||crit||e.elite&&e.hp<=0;
+ const dir=hero?this.incoming:Math.atan2(dy,dx);
+ const stop=big?.066:close?.049:.032;
+ // Only hold the contact pose. Movement, cooldowns, AI, attack windows
+ // and the simulation clock remain live throughout these 32–66 ms.
+ if(!hero&&this.t>=(e.nextPose??0)){
+ e.struckAt=this.t;e.poseUntil=this.t+stop;e.nextPose=this.t+.135;
+ e.strikeDir=dir;e.stagger=e.boss?1.6:big?4.5:close?3.4:2.4;
+ if(close&&this.t>=this.nextPose){this.holdUntil=this.t+stop;this.nextPose=this.t+.14}
+ }
+ if(hero)this.kickScreen(block?3:6,dir);
+ else this.kickScreen(e.boss&&e.hp<=0?5:big?3.8:close?2.7:1.95,dir);
+ // Reserve headroom for player damage and boss impacts. The cap also
+ // limits the number of sparks drawn when several nearby enemies die.
+ if(!hero&&(this.impacts.length>=(e.boss?13:10)||this.t<(e.nextSpark??0)))return;
+ if(hero&&this.impacts.length>=14)this.impacts.shift();
+ if(!hero)e.nextSpark=this.t+.072;
+ const r=hero?23:e.boss?48:e.elite?26:18;
+ const color=hero?(block?'#92efff':'#ff6351'):crit?'#ffcb36':e.boss?'#ff974d':inkFx[kind]||'#ffe69f';
+ this.impacts.push({x:e.x-(hero?0:Math.cos(dir)*r*.37),y:e.y-r*.84,
+  at:this.t,life:big?.235:.17,dir,stop,color,big,close,hero,block,crit,
+  seed:hero?this.t*7:e.uid*2.4,kind})
+ }
+ pop(e,s,c='#fff6da',size=17,critical=false){
  if(typeof s==='number'&&e.uid){
  let prev=e.label;
- if(prev&&prev.t>.48){prev.s+=s;prev.size=min(23,prev.size+1);return}
+ if(prev&&prev.t>.48){
+ prev.s+=s;prev.size=min(24,prev.size+1);
+ if(critical){prev.critical=true;prev.c='#ffdd50';prev.size=24}
+ return
  }
- let text={x:e.x-14+rand()*28,y:e.y-(e===this.p?86:e.boss?103:36),s,c,size,t:.71};
+ }
+ let text={x:e.x-14+rand()*28,y:e.y-(e===this.p?86:e.boss?103:36),s,c,size,t:.71,critical};
  if(this.texts.length<70){this.texts.push(text);if(typeof s==='number')e.label=text}
  }
  heal(n){let p=this.p;n=Math.min(this.maxhp-p.hp,n*(this.family(3)>=2?1.35:1));if(n<=0)return;p.hp+=n;this.pop(p,'+'+Math.ceil(n),'#8aff80');if(this.view==='play'&&this.family(3)>=4)this.blast(p,138,20+n,'#6cffab')}
@@ -150,8 +201,16 @@ class Run{
  else if(e.hp>e.max*.5&&e.hp-d<=e.max*.5){e.guard=2.7;e.act=min(e.act,.64);this.fxAt(e,'#ff4e3a',153,.67);this.radial(e,14,18,14,{bad:true,v:192});this.notice('首领暴怒 · 留意弹幕')}
  }
  e.hp-=d;e.blink=.106;
- if(primary||n>18)this.pop(e,Math.round(d),d>66?'#ffe25f':'#fff9e9',d>66?21:15);
  if(this.has(29)&&!e.boss&&e.hp<e.max*.35)e.hp=0;
+ // The existing 1.55x rage multiplier is the guaranteed critical bonus.
+ // Neither the proc nor its presentation rolls a second damage multiplier.
+ const crit=primary&&p.rage>0;
+ if(d>0&&(primary||n>18||e.boss&&e.hp<=0))this.contact(e,kind,crit);
+ if(primary||n>18){
+ const mark=crit&&this.t>=this.nextMark;
+ if(mark)this.nextMark=this.t+.24;
+ this.pop(e,Math.round(d),crit?'#ffdd50':d>66?'#ffe25f':'#fff9e9',mark?24:d>66?21:15,mark)
+ }
  if(e.hp<=0){this.kills++;this.wkills++;this.rage(e.elite?(this.has(65)?33:9):1.6);
  if(e.elite&&this.mod===1){this.heal(12);this.gold+=8;this.pop(p,'+8 金','#ffea77')}
  if(this.has(71)&&this.wkills%20===0){this.gold+=5;this.heal(5);this.pop(p,'+5 金','#ffdf61')}
@@ -194,8 +253,9 @@ class Run{
  let p=this.p;if(p.ifr>0||p.dash>0||p.rage>0&&this.has(28)||this.view!=='play')return;
  let arm=p.arm+(this.evo(22)?.08*this.phase:0)+(this.graft(19)?.18:0)+(this.has(33)?.14:0)+(this.has(19)?.18:0)+(this.evo(1)?this.phase*.095:0)+(this.evo(7)?min(this.phase*.12,this.gold*.005):0);
  n*=(1+.018*min(this.heat,40)+.009*max(0,this.heat-40))*(this.mod===3?1.35:1)*[.64,1,1.28][this.diff]*(1-min(.73,arm))*(this.has(27)?1.3:1)*(this.graft(5)?1.15:1);
- let s=min(p.shield,n);p.shield-=s;n=Math.ceil(n-s);p.hp-=n;p.hit=.26;p.ifr=.78;this.shake=6;
- this.sound('hurt');this.pop(p,n?('−'+n):'格挡',n?'#ff8c8a':'#abfcff',23);this.rage(8);
+ let s=min(p.shield,n);p.shield-=s;n=Math.ceil(n-s);p.hp-=n;p.hit=.26;p.ifr=.78;
+ this.incoming=enemy?angle(enemy,p):Math.atan2(-p.dy,-p.dx);
+ this.contact(p,-1,false,true,n===0);this.pop(p,n?('−'+n):'格挡',n?'#ff8c8a':'#abfcff',23);this.rage(8);
  if(enemy?.mark===3)enemy.hp=min(enemy.max,enemy.hp+n*2);
  if(this.who===7)this.blast(p,149,33,'#7aff9a',6,314);
  if(this.graft(17)){this.blast(p,155,41,'#abecff',8);for(let e of this.en)if(!e.boss&&dist(e,p)<156)e.freeze=1.1}
@@ -232,7 +292,7 @@ class Run{
  bite(){let p=this.p;this.blast(p,171,43+18*this.phase,'#fc8072',5);if(this.closest(p,192))this.heal(2+this.phase)}
  skill(){
  let p=this.p;if(this.view!=='play'||p.scd>0)return;this.cast=.56;p.scd=this.sc;p.ifr=max(p.ifr,.34);
- this.pop(p,beasts[this.who][5],'#ffe679',21);this.sound('power');this.shake=4;
+ this.pop(p,beasts[this.who][5],'#ffe679',21);this.sound('power');this.kickScreen(4,Math.atan2(p.dy,p.dx));
  switch(this.who){
  case 0:this.blast(p,214,78,'#ff8635',0,404);this.radial(p,18,36,0,{pierce:2,r:10});break;
  case 1:for(let i=0;i<5;i++)this.aura(offset(p,i*tau/5,121),104,19,1,4.6);this.heal(20);this.blast(p,158,38,'#ca87ec',1);break;
@@ -432,7 +492,10 @@ class Run{
  if(dist(p,z)<47){this.found=true;this.finds++;this.gold+=9;this.shield(15);this.fxAt(z,'#ffeb78',115,.46);this.sound('power');this.notice('金果到手 · +9 金  +15 护盾');this.cache=null}
  else if(z.t<=0){this.found=true;this.cache=null}}
  }
- this.shake=max(0,this.shake-26*dt);
+ this.shake=max(0,this.shake-34*dt);
+ for(let i=this.impacts.length-1;i>=0;i--){
+ const mark=this.impacts[i];if(this.t-mark.at>=mark.life)this.impacts.splice(i,1)
+ }
  this.swing=max(0,this.swing-dt);this.cast=max(0,this.cast-dt);this.evading=max(0,this.evading-dt);
  if(this.emerge>0)this.emerge=max(0,this.emerge-dt);
  if(this.jt>0){this.jt-=dt;if(this.jt<=0)this.jam=-1}
@@ -487,7 +550,7 @@ class Run{
  if(q.seek){let e=this.closest(q,590,q.seen);if(e){let a=angle(q,e)-q.theta;q.theta+=Math.atan2(sin(a),cos(a))*min(1,dt*10)}}
  q.x+=cos(q.theta)*q.v*dt;q.y+=sin(q.theta)*q.v*dt;
  if(q.x<6||q.x>W-6||q.y<6||q.y>H-6)q.t=0;
- if(q.bad){if(dist(p,q)<p.r+q.r){q.t=0;if(p.dash>0)this.dodge();else this.hurt(q.d)}continue}
+ if(q.bad){if(dist(p,q)<p.r+q.r){q.t=0;if(p.dash>0)this.dodge();else this.hurt(q.d,{x:q.x-cos(q.theta)*24,y:q.y-sin(q.theta)*24})}continue}
  for(let e of this.en){
  if(e.hp<=0||q.seen.includes(e.uid)||dist(q,e)>e.r+q.r)continue;
  q.seen.push(e.uid);if(q.blast){if(q.ally){this.fxAt(e,inkFx[q.k],q.blast);for(let j of this.en)if(dist(j,e)<=q.blast+j.r)this.hit(j,q.d,q.k,true)}else this.blast(e,q.blast,q.d,inkFx[q.k],q.k);q.t=0;break}
@@ -499,7 +562,7 @@ class Run{
  this.shots=this.shots.filter(q=>q.t>0);
  for(let tr of this.traps){tr.t-=dt;if(tr.t<=0){let d=dist(p,tr);
  if(tr.end){let along=clamp((p.x-tr.x)*cos(tr.phi)+(p.y-tr.y)*sin(tr.phi),0,tr.len);d=dist(p,offset(tr,tr.phi,along))}
- if(d<tr.r+10&&(!tr.inner||d>tr.inner-10)){if(p.dash>0)this.dodge();else this.hurt(tr.n)}
+ if(d<tr.r+10&&(!tr.inner||d>tr.inner-10)){if(p.dash>0)this.dodge();else this.hurt(tr.n,tr)}
  if(tr.end)this.fxAt(tr,'#ff5955',tr.r,.41,'slash',tr.end);
  else if(tr.inner)this.fx.push({...tr,t:.3,d:.3,k:'wave'});
  else this.fxAt(tr,'#ff5955',tr.r,.34)}}
@@ -644,7 +707,7 @@ class Run{
  if((this.wave+1)%5===0){let j=this.bossId;this.opts=[j,j+4];this.go('gate');return}
  this.wave++;this.start()
  }
- finish(win){this.bridge.finish(win);this.go(win?'won':'lost');this.sound(win?'win':'hurt')}
+ finish(win){this.bridge.finish(win);this.go(win?'won':'lost');if(win)this.sound('win')}
  checkpoint(shop){
  let out={};for(let k of ['who','diff','wave','endless','mod','cleared','rush','round','order','foes','finds','level','xp','gold','kills','sec','p','org','gen','grafts','route','phase','pet','petLv','extra','trial','quest','pays','bag','discovery','wkills'])out[k]=this[k];
  return {...out,stage:shop?'shop':'entry'}
