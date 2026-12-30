@@ -30,3 +30,9 @@ for t in game impact expedition encounters meadow; do node tests/$t.cjs; done
 STANDARD=1 node tests/playthrough.cjs
 CHROMIUM_PATH=/path/to/chromium python3 tests/swarm.py
 ```
+
+## 2.4.1 灵兽乐园回归
+
+- `node tests/paradise.cjs`：全部13个角色均可在手动专属技产生两个8秒、2倍攻击分身；满22个普通召唤物仍保证两个位置，反复触发不会增加总数超过24或移除正常伙伴；真实发射弹丸并按时消失；自动施放有效，暴走和被封印不触发。
+- `CHROMIUM_PATH=/path/to/chromium python3 tests/paradise.py`：390×844 竖屏兼容横置入口，真实触摸专属技能按钮后，60敌人场景实际绘制3张玩家模型与两个「灵兽 8s」标签；未见页面错误。已查看截图。实机待测。
+- `game.cjs`、`meadow.cjs`、`difficulty.cjs` 均通过，未修改兽潮难度策略与旧存档。

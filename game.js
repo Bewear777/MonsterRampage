@@ -294,6 +294,22 @@ class Run{
  aura(pos,r,d,k=1,time=3,wait=0,ally=false){this.circles.push({x:pos.x,y:pos.y,r,d,k,t:time,wait,gap:0,ally})}
  chain(pos,n,d,ally=false){let seen=[],a=pos;for(let j=0;j<n;j++){let e=this.closest(a,j?250:448,seen);if(!e)break;this.fxAt(a,'#91fbff',3,.24,'bolt',e);seen.push(e.uid);this.hit(e,d,7,ally);a=e}}
  ally(id,t,k=3,mul=1,pos=null,slot=-1){if(this.allies.length>=22)return;let a=rand()*tau;this.allies.push({id,t,k,mul,a,slot,...(pos||offset(this.p,a,65)),cd:.1,still:!!pos})}
+ // Keep two slots reserved for the rainbow gene even in a full summon build.
+ summonParadise(){
+  this.allies=this.allies.filter(a=>a.t>0);
+  while(this.allies.length>22){
+   const old=this.allies.findIndex(a=>a.paradise);
+   if(old<0)break;
+   this.allies.splice(old,1)
+  }
+  const theta=rand()*tau,p=this.p;
+  for(let i=0;i<2;i++){
+   const a=theta+i*pi,loc=offset(p,a,112);
+   const clone={id:this.who,t:8,k:3,mul:2,a,slot:-1,x:clamp(loc.x,X,W-X),y:clamp(loc.y,Y,H-Y),cd:.1,still:false,paradise:true};
+   this.allies.push(clone);this.fxAt(clone,'#77fce8',64,.6)
+  }
+  this.notice('灵兽乐园 · 分身 ×2')
+ }
  turret(pos,t=6,mul=1){this.ally(2,t,13,mul,{x:pos.x,y:pos.y})}
  dash(){
  let p=this.p;if(this.view!=='play'||p.dcd>0)return;
@@ -355,7 +371,7 @@ class Run{
   break
  }
  if(this.mod===5)this.heal(10);if(this.graft(16))this.radial(p,19,56,8,{pierce:2});
- if(this.has(63))for(let i=0;i<2;i++)this.ally(this.who,8,3,2);
+ if(this.has(63))this.summonParadise();
  if(this.has(69))this.org.forEach(o=>o.cd=0);
  if(this.has(13))this.ally(3,7);if(this.has(36))this.shield(22);if(this.graft(3))this.purge()
  }
@@ -650,7 +666,7 @@ class Run{
  this.org.forEach((o,slot)=>this.weapon(o,dt,slot));this.spec(dt);this.terrain.update(this,dt);
  for(let a of this.allies){
  a.t-=dt;a.cd-=dt;a.a+=dt*1.72;
- if(!a.still){let loc=offset(p,a.a,64+9*(a.k%4));a.x+=(loc.x-a.x)*dt*6.2;a.y+=(loc.y-a.y)*dt*6.2}
+ if(!a.still){let loc=offset(p,a.a,a.paradise?112:64+9*(a.k%4));if(a.paradise){loc.x=clamp(loc.x,X,W-X);loc.y=clamp(loc.y,Y,H-Y)}a.x+=(loc.x-a.x)*dt*6.2;a.y+=(loc.y-a.y)*dt*6.2}
  let e=this.closest(a,505);if(a.cd<=0&&e){
  if(a.slot>=0)this.attackPose(a.slot,a.k,angle(p,e));
  a.cd=a.k===13?.376:a.k===11?.8:.59;let k=a.k>=20?[0,1,7,3,8,8,7,6,10,3,9,4,4][a.id]:a.k,d=(a.k===11?27:a.k===13?17:16)*a.mul;

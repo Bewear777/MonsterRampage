@@ -211,6 +211,12 @@ function drawEntity(g,a,id,r,role=0){
  const leap=hero?sin(g.cast/.56*pi)*9+(g.emerge>0?sin(g.emerge/1.28*pi)*11:0):0;
  bob+=leap+attack*3+flinch*3;
  sh(ctx,a.x,a.y,r*.92);
+ // Paradise clones are real attacking allies, not just a burst effect.
+ if(a.paradise){
+  circle(ctx,a.x,a.y,r*1.15,'#58f3d54a','#63fff0',2.6);
+  circle(fx,a.x,a.y-r*.48,r*.98,null,'#8effecaa',1.8);
+  label(fx,'灵兽 '+Math.ceil(a.t)+'s',a.x,a.y-r*2.15-bob,'#a4fff2',15)
+ }
  if(a.elite){circle(ctx,a.x,a.y,r,'#ffd74934','#ffbd2c',3);label(fx,['盾','疾','裂','噬'][a.mark],a.x,a.y-r*2.27,'#ffe664',14)}
  if(hero){
  let color=p.rage>0?'#ffbf2f':'#dcff9f';circle(ctx,p.x,p.y,r*.922,'#64ff9439',color,2.1);
@@ -491,7 +497,7 @@ function render(g){
  }
  for(let q of g.drops){if(!visible(q,14))continue;let r=q.amt>1?9:5;ctx.save();ctx.translate(q.x,q.y+sin(t*5+q.x)*2.2);ctx.rotate(pi/4);ctx.fillStyle='#168667';ctx.fillRect(-r-1,-r-1,2*r+2,2*r+2);ctx.fillStyle=q.amt>1?'#ffe445':'#71ffcb';ctx.fillRect(-r,-r,r*2,r*2);ctx.fillStyle='#efffff';ctx.fillRect(-r+1,-r+1,r*.9,r*.9);ctx.restore()}
  let entities=g.en.map(a=>[a,a.id,a.boss?54:a.elite?26:19,0]);entities.push([p,beastId(g.who),(29+g.phase*2.28)*(g.has(34)?1.21:1)*(p.rage>0?1.19:1),1]);
- for(let a of g.allies)entities.push([a,a.id===23?23:beastId(a.id),a.k>=20?19+g.petLv*1.4:14,2]);entities.sort((a,b)=>a[0].y-b[0].y);
+ for(let a of g.allies)entities.push([a,a.id===23?23:beastId(a.id),a.paradise?24:a.k>=20?19+g.petLv*1.4:14,2]);entities.sort((a,b)=>a[0].y-b[0].y);
  for(let args of entities)drawEntity(g,...args);
  if(gl&&!failed)gl.render(scene,cam);
  contactFx(g);
