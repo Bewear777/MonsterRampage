@@ -1,6 +1,6 @@
 """Touch smoke test on Playwright WebKit, not a physical iPhone."""
 from playwright.sync_api import sync_playwright
-from entry import Pages, cover, target, shot
+from entry import Pages, cover, target, shot, new_squad
 
 
 with sync_playwright() as pw:
@@ -50,6 +50,16 @@ with sync_playwright() as pw:
     tap('[data-do=resumeRun]')
     p.wait_for_function("game?.view==='play' && game.t>0")
     assert p.evaluate('!profile.audio')
+    tap('#hud [data-do=pause]')
+    tap('#modal [data-do=home]')
+    for w, h in [(390, 844), (667, 375)]:
+        p.set_viewport_size({'width': w, 'height': h})
+        cover(p, '#stage')
+        tap('[data-do="squad:5"]')
+        new_squad(p, tap)
+    tap('[data-do="mode:2"]')
+    tap('[data-do=start]')
+    p.wait_for_function("game?.view==='play' && game.t>0 && game.who===12 && game.endless")
     site.close()
     browser.close()
-    print('PASS WebKit mobile emulation, first hit, portrait and landscape actions, mute and resume')
+    print('PASS WebKit mobile emulation, first hit, portrait and landscape actions, mute, resume and all new hero cards')

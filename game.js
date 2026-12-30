@@ -5,6 +5,9 @@ const inkFx=['#ff883d','#c881ff','#ffdf55','#b9acff','#48f8bc','#fff2c0','#ffbe6
 // Select sound by the actual damage source, not by the equipped starter.
 const contactTypes=['fire','poison','ranged','ranged','ranged','melee','melee','thunder',
  'ice','ranged','melee','ranged','fire','ranged','ranged'];
+// Only use a skill when a living enemy can be affected. Melee, area and
+// ranged ultimates differ in reach. Manual casts still work without targets.
+const skillReach=[214,198,440,412,229,276,428,176,223,434,421,375,245];
 // Continue from the wave 20 endpoint across biome rotations.
 function endurance(heat,boss){
  const h=min(heat,40),tail=max(0,heat-40);
@@ -20,6 +23,7 @@ class Run{
  }
  clear(){this.en=[];this.shots=[];this.drops=[];this.circles=[];this.allies=[];this.fx=[];this.texts=[];this.traps=[];this.clock={};this.boss=null;this.jam=-1;this.jt=0;this.dashHit=new Set();
  this.shake=0;this.kickTime=0;this.kickAngle=0;this.nextKick=0;this.impacts=[];
+ this.sprouts=[];this.waterDrop=null;this.leafSteps=0;this.nextConduit=0;this.honeyGlow=0;
  this.nextCue=Object.create(null);this.holdUntil=0;this.nextPose=0;this.nextMark=0
  }
  get need(){return 23+this.level*8}
@@ -49,7 +53,7 @@ class Run{
  get name(){return this.route===-1?beasts[this.who][0]:beasts[this.who][11][this.route][0]}
  get cfg(){return this.who*3+this.route}
  get dc(){return max(.42,2.45*(this.mod===0?.6:1)*(this.who===3?.75:this.who===6?.8:1)*(this.graft(20)?.5:1)*(this.evo(18)?1-.1*this.phase:1)*(this.graft(0)?.7:1)*(this.has(49)?.5:1)*(this.evo(0)?1-.12*this.phase:1))}
- get sc(){return max(1.05,[7.6,10,12,10,8,8,7,10,7.5,10][this.who]*(this.graft(22)?.5:1)*this.p.haste*(this.has(40)?.75:1)*(this.has(49)?.5:1))}
+ get sc(){return max(1.05,[7.6,10,12,10,8,8,7,10,7.5,10,8.2,8.5,9][this.who]*(this.graft(22)?.5:1)*this.p.haste*(this.has(40)?.75:1)*(this.has(49)?.5:1))}
  has(n){return this.gen.includes(n)&&this.jam!==n}
  own(n){return this.org.some(o=>o.id===n)}
  graft(n){return this.grafts.includes(n)}
@@ -174,6 +178,9 @@ class Run{
  rage(n){let p=this.p;if(p.rage>0)return;p.fury+=n*(this.has(23)?1.55:1);if(p.fury>=100){p.fury=0;p.rage=this.has(28)?9:5;this.fxAt(p,'#ffb424',192,.65);this.sound('power');this.notice('奶凶暴走！');if(!this.who)this.radial(p,15,34,0);if(this.who===1)this.heal(26);if(this.who===2)this.shield(35);if(this.who===3)for(let i=0;i<3;i++)this.ally(3,6);if(this.who===4)this.blast(p,226,70,'#49fda5');
  if(this.who===5)this.radial(p,19,46,8,{pierce:3});if(this.who===6){this.chain(p,10,66);p.dcd=0}if(this.who===7)this.shield(46);
  if(this.who===8){this.heal(24);this.blast(p,188,96,'#69fefe',10)}if(this.who===9)this.seekers(9,46,3);
+ if(this.who===10){this.ally(10,5,30,1.35);this.shield(11)}
+ if(this.who===11){this.heal(17);this.blast(p,152,37,'#8befff',8,141)}
+ if(this.who===12)this.radial(p,8,29,4,{leaf:true,seek:true,v:413});
  if(this.has(65))this.blast(p,hyp(W,H),96,'#ffa525')}}
  hit(e,n,kind=-1,fromAlly=false){
  if(!e||e.hp<=0||this.view!=='play')return;
@@ -221,6 +228,10 @@ class Run{
  }
  if(primary){
  this.hits++;
+ if(this.who===10&&this.hits%5===0){
+  e.slow=max(e.slow,1.6);this.shield(3);this.honeyGlow=this.t+.38;
+  this.fxAt(e,'#ffbf30',36,.29)
+ }
  if(this.who===9&&this.hits%7===0)this.aura(e,88,42,12,.1,.32);
  if(this.has(60)&&this.hits%8===0){this.blast(e,93,37,'#ff9a42');for(let v of this.en)if(dist(v,e)<93)v.slow=1.8}
  if(this.has(61)&&!e.zapped){e.zapped=true;this.fxAt({x:e.x-18,y:e.y-164},'#5bf3ff',3,.21,'bolt',e);this.hit(e,26)}
@@ -277,6 +288,7 @@ class Run{
  let p=this.p;if(this.view!=='play'||p.dcd>0)return;
  p.dcd=this.dc;p.dash=.197;p.ifr=max(p.ifr,.32);p.ax=p.dx;p.ay=p.dy;this.dashHit.clear();this.perfect=false;
  this.sound('dash');this.fxAt(p,'#b4fcff',54,.31);
+ if(this.who===11)this.waterDrop={x:p.x,y:p.y,ready:this.t+.28,expires:this.t+4};
  if(this.has(66))this.shield(6);
  if(this.graft(13))this.radial(p,12,22,1,{pierce:1});
  if(this.graft(20))this.blast(p,157,51,'#ffae5a',6);
@@ -290,6 +302,11 @@ class Run{
  dodge(){if(this.perfect)return;this.perfect=true;this.dodged=true;this.evading=.42;if(this.has(66))this.heal(6);if(this.mod===4){this.heal(10);this.shield(12)}this.rage(30);this.p.ifr=.67;this.pop(this.p,'完美闪避','#ffe869',22);this.blast(this.p,137,32,'#d7fafd',-1,185);if(this.has(26)){this.p.scd=0;this.purge()}}
  purge(){this.shots=this.shots.filter(q=>!q.bad);this.fxAt(this.p,'#c7ffff',382,.48)}
  bite(){let p=this.p;this.blast(p,171,43+18*this.phase,'#fc8072',5);if(this.closest(p,192))this.heal(2+this.phase)}
+ tryAutoSkill(){
+  if(this.view!=='play'||!this.bridge.autoSkill||this.p.scd>0)return;
+  if(this.grade?this.boss?.hp<=0:this.timer<=0)return;
+  if(this.closest(this.p,skillReach[this.who]))this.skill()
+ }
  skill(){
  let p=this.p;if(this.view!=='play'||p.scd>0)return;this.cast=.56;p.scd=this.sc;p.ifr=max(p.ifr,.34);
  this.pop(p,beasts[this.who][5],'#ffe679',21);this.sound('power');this.kickScreen(4,Math.atan2(p.dy,p.dx));
@@ -307,6 +324,24 @@ class Run{
  case 8:{let count=this.en.filter(e=>dist(e,p)<223&&e.hp>0).length;
  this.aura(p,226,24,14,2.46);this.blast(p,223,78,'#60f8ff',10);this.heal(min(27,count*3));if(this.evo(24))this.bite();break}
  case 9:{this.purge();let a=this.dense();for(let j=0;j<7;j++)this.aura(j?offset(a,j*pi/3,118):a,99,55,12,.1,.21+j*.143);break}
+ case 10:{
+  const target=this.closest(p,520)||offset(p,Math.atan2(p.dy,p.dx),145);
+  for(let j=0;j<8;j++){
+   const start=offset(target,tau*j/8,127);
+   start.x=clamp(start.x,X,W-X);start.y=clamp(start.y,Y,H-Y);
+   this.fire(start,angle(start,target),27,9,{seek:true,pierce:2,r:8,v:452,sting:true})
+  }
+  this.fxAt(target,'#ffcb4f',127,.36);break
+ }
+ case 11:{
+  const target=this.closest(p,460)||p;
+  this.blast(target,171,68,'#87f8ff',8);
+  for(const e of this.en)if(dist(e,target)<172)e.freeze=max(e.freeze||0,e.boss?.44:1.3);
+  this.plant('tide',target,.62,195);break
+ }
+ case 12:
+  for(let j=0;j<3;j++)this.plant('vine',p,.06+.32*j,115+j*70);
+  break
  }
  if(this.mod===5)this.heal(10);if(this.graft(16))this.radial(p,19,56,8,{pierce:2});
  if(this.has(63))for(let i=0;i<2;i++)this.ally(this.who,8,3,2);
@@ -332,12 +367,62 @@ class Run{
  if(k===1)this.aura(e,91,d,1,2.77);
  if(k===2)shoot(a,{blast:72});if(k===4)shoot(a,{bounce:2+2*Number(this.has(42))});
  if(k===5||k===6||k===10){this.blast(p,range,d,inkFx[k],k,k===10?262:0)}
+ if(k===6&&this.own(9)){
+  for(const step of [-.33,0,.33])this.fire(p,a+step,d*.47,9,{pierce:2,v:580});
+  this.discoverLink(5,'旋刃飞棘')
+ }
  if(k===7)this.chain(p,4,d);
  if(k===8){shoot(a,{pierce:2+Number(this.has(44))});}
  if(k===9)this.radial(p,12,d,9,{pierce:1});
  if(k===12)this.aura(e,127,d,k,.15,.65);
  if(k===13)this.turret(p,6.1,power);
  if(k===14)this.aura(e,139,d,14,2)
+ }
+ discoverLink(id,name){
+  if(this.discovery.includes(id))return;
+  this.discovery.push(id);this.notice('发现联动 · '+name)
+ }
+ plant(type,point,delay,r,dir=0){
+  if(this.sprouts.length>=14)return;
+  this.sprouts.push({type,x:clamp(point.x,X,W-X),y:clamp(point.y,Y,H-Y),
+   born:this.t,at:this.t+delay,r,dir})
+ }
+ // Delayed effects live on simulation time. No timers run in menus or films.
+ meadow(dt,moved){
+  const p=this.p,u=this.phase,nearest=this.closest(p,505);
+  if(this.who===11&&this.waterDrop){
+   const z=this.waterDrop;
+   if(this.t>=z.expires)this.waterDrop=null;
+   else if(this.t>=z.ready&&p.dash<=0&&dist(z,p)<42){
+    this.waterDrop=null;this.heal(6);this.blast(z,136,29,'#6de6fc',8,164);this.sound('collect')
+   }
+  }
+  if(this.who===12){
+   const gap=this.evo(38)?310-37*u:310;
+   this.leafSteps=min(gap+25,this.leafSteps+moved);
+   if(nearest&&this.leafSteps>=gap){
+    this.leafSteps-=gap;
+    const toward=angle(p,nearest);
+    for(const side of [-1,1])this.fire(p,toward+side*.42,22,4,
+      {leaf:true,moon:this.evo(38),seek:true,v:422,pierce:1});
+    if(this.evo(36))this.plant('bud',p,.51,46)
+   }
+  }
+  for(let i=this.sprouts.length-1;i>=0;i--){
+   const z=this.sprouts[i];if(this.t<z.at)continue;
+   this.sprouts.splice(i,1);
+   switch(z.type){
+    case 'bud':this.radial(z,2+u,23,4,{leaf:true,seek:true,v:345});this.fxAt(z,'#ffafbf',65);break;
+    case 'vine':
+     this.blast(z,z.r,44,'#99ff92',6);
+     for(const e of this.en)if(e.hp>0&&dist(e,z)<z.r+e.r){
+      e.slow=max(e.slow,1.7);if(!e.boss)e.freeze=max(e.freeze||0,.72)
+     }break;
+    case 'thorn':this.blast(z,z.r,24+u*9,'#8cdc61',6,164);break;
+    case 'tide':this.blast(z,z.r,66,'#83efff',8,371);break;
+    case 'lamp':this.chain(z,2+u,26+u*5);this.fxAt(z,'#9ccaff',z.r);break
+   }
+  }
  }
  spec(dt){
  let p=this.p,u=this.phase,r=this.cfg,a=this.closest(p),t=a?angle(p,a):0;
@@ -369,6 +454,31 @@ class Run{
  case 26:every('vortex',2.37,()=>this.aura(this.dense(),126+u*29,18+6*u,14,2.62));break;
  case 27:every('starlight',1.35,()=>this.radial(p,2+u,22,3,{seek:true,bounce:1+u}));break;
  case 28:every('spirit',5,()=>this.ally(9,7+u,3,1.4+.61*u));break;
+ case 30:every('workers',4.1,()=>this.ally(10,4.5+u*1.35,30,1+u*.28));break;
+ case 31:if(a)every('lance',1.68,()=>{
+  for(let i=0;i<=u;i++)this.fire(offset(p,t+pi/2,(i-u/2)*17),t,28+u*4,9,
+   {pierce:2+u,r:9,v:628,sting:true})
+ });break;
+ case 32:every('amber',1.94,()=>{
+  let stored=0;
+  for(const q of this.shots)if(q.bad&&q.t>0&&dist(q,p)<151&&stored<2+u){q.t=0;stored++;this.shield(3)}
+  this.fxAt(p,'#ffce49',151);
+  this.radial(p,3+u+stored,22+3*u,9,{seek:true,v:454,sting:true})
+ });break;
+ case 33:every('song',2.35,()=>{
+  const r=155+u*28;if(this.closest(p,r))this.heal(u+1);
+  this.blast(p,r,32+u*11,'#ffabce',8)
+ });break;
+ case 34:if(a)every('boomerang',1.8-.15*u,()=>{
+  for(let j=-1;j<=1;j+=2)this.fire(p,t+j*.125,24+9*u,8,
+    {blade:true,turn:this.t+.48,pierce:12,r:14,v:514,t:1.7})
+ });break;
+ case 35:if(a)every('lure',2.56,()=>{
+  const r=105+u*23;this.aura(a,r,11+u*4,14,1.28);this.plant('lamp',a,1.16,r)
+ });break;
+ case 37:if(a)every('antlers',1.75-.1*u,()=>{
+  for(let j=0;j<3;j++)this.plant('thorn',offset(p,t,67+104*j),.1+.13*j,71+u*8,t)
+ });break;
  case 29:every('dream',3.8,()=>{this.aura(p,163+15*u,16+u*6,1,3.6);this.garden={x:p.x,y:p.y,end:this.t+3.6};});if(this.garden?.end>this.t&&dist(p,this.garden)<163+15*u)every('dreamHeal',.8,()=>this.heal(1+u));break
  }
  if(this.graft(9))every('comet',3,()=>this.seekers(7,41,3));
@@ -502,6 +612,7 @@ class Run{
  for(let k of ['ifr','dash','dcd','scd','rage','hit'])p[k]=max(0,p[k]-dt);
  let norm=hyp(input.x,input.y);p.walk=norm>.06;
  if(p.walk){p.dx=input.x/norm;p.dy=input.y/norm}
+ const prevX=p.x,prevY=p.y;
  let v=this.speed*min(norm,1)*dt;
  p.x=clamp(p.x+(p.dash>0?p.ax*818*dt:p.walk?p.dx*v:0),X,W-X);p.y=clamp(p.y+(p.dash>0?p.ay*818*dt:p.walk?p.dy*v:0),Y,H-Y);
  this.rage(dt*(this.grade?3.52:1.32));
@@ -520,14 +631,19 @@ class Run{
  this.warn(null,p,93+min(35,this.wave),15+min(25,this.wave)*.59);
  if(this.wave>=11)this.warn(null,offset(p,Math.atan2(p.dy,p.dx),148),84,18+min(25,this.wave)*.42)
  }}
+ this.tryAutoSkill();
+ if(this.who>=10)this.meadow(dt,hyp(p.x-prevX,p.y-prevY));
  this.org.forEach((o,slot)=>this.weapon(o,dt,slot));this.spec(dt);this.terrain.update(this,dt);
  for(let a of this.allies){
  a.t-=dt;a.cd-=dt;a.a+=dt*1.72;
  if(!a.still){let loc=offset(p,a.a,64+9*(a.k%4));a.x+=(loc.x-a.x)*dt*6.2;a.y+=(loc.y-a.y)*dt*6.2}
  let e=this.closest(a,505);if(a.cd<=0&&e){
  if(a.slot>=0)this.attackPose(a.slot,a.k,angle(p,e));
- a.cd=a.k===13?.376:a.k===11?.8:.59;let k=a.k>=20?[0,1,7,3,8,8,7,6,10,3][a.id]:a.k,d=(a.k===11?27:a.k===13?17:16)*a.mul;
- if(a.k===21)this.aura(e,76,8*a.mul,1,1.58,0,true);
+ a.cd=a.k===13?.376:a.k===11?.8:.59;let k=a.k>=20?[0,1,7,3,8,8,7,6,10,3,9,4,4][a.id]:a.k,d=(a.k===11?27:a.k===13?17:16)*a.mul;
+ if(a.k===30)this.fire(a,angle(a,e),d*1.24,9,{ally:true,sting:true,pierce:3,v:525});
+ else if(a.k===31)this.fire(a,angle(a,e),d,4,{ally:true,bounce:3,v:431});
+ else if(a.k===32)this.fire(a,angle(a,e),d*1.22,4,{ally:true,seek:true,leaf:true});
+ else if(a.k===21)this.aura(e,76,8*a.mul,1,1.58,0,true);
  else if(a.k===22)this.chain(a,3,d*.7,true);
  else if(a.k===27){for(let j of this.en)if(dist(j,a)<169)this.hit(j,d*1.24,6,true);this.fxAt(a,'#92ffa9',169)}
  else if(a.k===28)this.fire(a,angle(a,e),d,10,{ally:true,blast:81});
@@ -547,6 +663,11 @@ class Run{
  this.circles=this.circles.filter(z=>z.t>0);
  for(let q of this.shots){
  q.t-=dt;if(q.t<=0)continue;
+ if(q.blade&&this.t>=q.turn){
+  if(!q.returning){q.seen=[];q.returning=true}
+  if(dist(q,p)<18){q.t=0;continue}
+  q.theta=angle(q,p);q.v=628
+ }
  if(q.seek){let e=this.closest(q,590,q.seen);if(e){let a=angle(q,e)-q.theta;q.theta+=Math.atan2(sin(a),cos(a))*min(1,dt*10)}}
  q.x+=cos(q.theta)*q.v*dt;q.y+=sin(q.theta)*q.v*dt;
  if(q.x<6||q.x>W-6||q.y<6||q.y>H-6)q.t=0;
@@ -555,6 +676,15 @@ class Run{
  if(e.hp<=0||q.seen.includes(e.uid)||dist(q,e)>e.r+q.r)continue;
  q.seen.push(e.uid);if(q.blast){if(q.ally){this.fxAt(e,inkFx[q.k],q.blast);for(let j of this.en)if(dist(j,e)<=q.blast+j.r)this.hit(j,q.d,q.k,true)}else this.blast(e,q.blast,q.d,inkFx[q.k],q.k);q.t=0;break}
  this.hit(e,q.d,q.k,q.ally);this.fxAt(q,inkFx[q.k],14,.17,'dust');
+ if(q.moon){q.moon=false;this.chain(e,1+this.phase,17)}
+ if(q.k===4&&!q.ally&&!q.leaf&&q.bounce>0&&this.own(4)&&this.own(7)&&this.t>=this.nextConduit){
+  const target=this.closest(e,227,[e.uid]);
+  if(target){
+   this.nextConduit=this.t+.68;
+   this.fxAt(e,'#7effed',3,.22,'bolt',target);this.hit(target,18,7);
+   this.discoverLink(4,'导电黏液')
+  }
+ }
  if(q.pierce-->0)continue;
  if(q.bounce>0){q.bounce--;let target=this.closest(q,333,q.seen);if(target){q.theta=angle(q,target);q.t=max(q.t,.66);break}}
  q.t=0;break}
@@ -652,7 +782,11 @@ class Run{
  let p=this.p,view=this.view;if(!this.opts?.includes(i))return;
  if(view==='gene'){if(this.gen.length>=6){this.pending=i;this.go('replace');return}this.gainGene(i);return}
  if(view==='grow'){if(i===0)p.atk+=.12;if(i===1){p.base+=15;this.heal(20)}if(i===2)p.rate+=.12;if(i===3){p.speed+=14;p.mag+=22}if(i===4){p.arm+=.05;this.shield(10)}if(i===5)p.haste*=.9}
- if(view==='evolve'){this.route=i;this.phase++;this.emerge=1.28;this.heal(26);this.fxAt(p,'#ffea65',196,.68);this.sound('win');this.bridge.evolved()}
+ if(view==='evolve'){
+  this.route=i;this.phase++;this.emerge=1.28;this.heal(26);
+  this.fxAt(p,'#ffea65',196,.68);this.sound('win');this.bridge.evolved();
+  if(this.bridge.cinema){this.opts=[];this.emerge=0;this.go('cinema');return}
+ }
  if(view==='gate'){this.foes[this.bossId]=i;this.wave++;this.start();return}
  if(view==='boss'){
  if(this.last){this.reward=i;this.bridge.unlock(i)}

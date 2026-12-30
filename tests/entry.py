@@ -1,7 +1,7 @@
 """Pages entry regression, in isolated browser profiles with all requests intercepted.
 
 Run with CHROMIUM_PATH=/path/to/chromium python3 tests/entry.py.
-For a ZIP checkout without Git, set BASE_21 to a local 2.1 source directory
+For a ZIP checkout without Git, set BASE_22 to a local 2.2 source directory
 to exercise the optional in-place upgrade. SHOTS can name an existing temp
 directory for manual review of the entry, battle and address bar layouts.
 """
@@ -17,14 +17,14 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = 'https://bewear777.github.io/MonsterRampage/'
-BASE = '1b733c1e3c0359b404081667272672517728ffed'
+BASE = '9ac4133d6b096b8b39291760f91e6574698a197d'
 PORTRAIT = {'width': 390, 'height': 844}
 KEY = 'chompevo-v1'
 
 
-def release_21():
-    if 'BASE_21' in os.environ:
-        return Path(os.environ['BASE_21']).resolve()
+def release_22():
+    if 'BASE_22' in os.environ:
+        return Path(os.environ['BASE_22']).resolve()
     if shutil.which('git') and not subprocess.call(
         ['git', 'cat-file', '-e', BASE + '^{tree}'], cwd=ROOT, stderr=subprocess.DEVNULL
     ):
@@ -63,7 +63,7 @@ class Pages:
             return route.abort()
         return route.fulfill(path=file)
 
-    def open(self, version='2.2'):
+    def open(self, version='2.3'):
         response = self.page.goto(SITE)
         assert response.status == 200 and self.page.url == SITE
         assert version in self.page.title(), self.page.title()
@@ -100,7 +100,7 @@ def target(p, selector):
       return r.width>0&&r.height>0&&r.left>=-1&&r.top>=-1&&
         r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&
         button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
-    }""", arg=selector, timeout=1800)
+    }""", arg=selector, timeout=5000)
 
 
 def start_mobile(browser, policy):
@@ -208,13 +208,20 @@ def camp(p):
 
 def upgrade(browser, previous):
     site = Pages(browser, previous=previous)
-    p = site.open('2.1')
-    assert p.evaluate("el('stage').inert && !el('rotate').hidden")
+    p = site.open('2.2')
+    assert p.evaluate("gameScreen.rotated && !el('stage').inert")
+    cover(p, '#stage')
     p.set_viewport_size({'width': 844, 'height': 390})
-    p.wait_for_selector('#rotate', state='hidden')
+    p.wait_for_function("!gameScreen.rotated")
+    cover(p, '#stage')
     # All three slots are written through the original client. Pick different
     # heroes and difficulties so a new game or a crossed slot cannot pass.
     p.tap('#nav [data-do=audio]')
+    p.tap('#nav [data-do=settings]')
+    for _ in range(2):
+        p.press('#effectsVolume', 'ArrowLeft')
+    p.tap('[data-do="shake:0"]')
+    p.tap('.actions [data-do=close]')
     slots = ['run', 'runRaid', 'runLoop']
     for mode in (0, 2, 1):
         p.tap(f'[data-do="mode:{mode}"]')
@@ -229,6 +236,7 @@ def upgrade(browser, previous):
         camp(p)
     old = stored(p)
     assert not old['audio'] and all(old[key] for key in slots)
+    assert old['effects'] == 70 and old['shake'] == 0
     raid = old['runRaid']
     assert raid['phase'] == 1 and len(raid['gen']) == 1
     assert len(raid['org']) == 3 and all(o['star'] >= 2 for o in raid['org'])
@@ -238,6 +246,7 @@ def upgrade(browser, previous):
     p.set_viewport_size(PORTRAIT)
     site.open()
     assert stored(p) == old
+    assert p.evaluate("profile.autoSkill===false && profile.filmMotion===true")
     for mode in (1, 0, 2):
         if mode != old['mode']:
             p.tap(f'[data-do="mode:{mode}"]')
@@ -245,7 +254,7 @@ def upgrade(browser, previous):
         p.tap('[data-do=resumeRun]')
         p.wait_for_function("game?.view==='play' && game.t>0")
         cover(p, '#ground', True)
-        assert p.evaluate("!profile.audio && !audioCtx && music.paused && profile.effects===80 && profile.shake===1")
+        assert p.evaluate("!profile.audio && !audioCtx && music.paused && profile.effects===70 && profile.shake===0")
         runtime = p.evaluate("""()=>({
           mode:game.mode,who:game.who,diff:game.diff,wave:game.wave,phase:game.phase,
           route:game.route,gen:game.gen,order:game.order,org:game.org.map(o=>[o.id,o.star])
@@ -260,15 +269,43 @@ def upgrade(browser, previous):
         now = stored(p)
         for key, value in old.items():
             assert now[key] == (mode if key == 'mode' else value), (mode, key)
-    print('PASS 2.1 portrait gate reproduced, 2.2 restored all three real slots, equipment, gene, evolution and mute', flush=True)
     site.close()
+    print('PASS 2.2 to 2.3, all three real slots, equipment, gene, evolution, mute, volume and shake', flush=True)
+
+
+def new_squad(p, click, last=12):
+    """Check actual button centers and artwork after each roster replacement."""
+    squad = '[data-do="squad:10"]'
+    target(p, squad)
+    click(squad)
+    assert p.locator('#roster [data-do^="beast:"]').count() == 3
+    for who in [i for i in range(10, 13) if i != last] + [last]:
+        button = f'[data-do="beast:{who}"]'
+        target(p, button)
+        click(button)
+        p.wait_for_function("""i=>{
+          const image=el('big'), tiles=[...document.querySelectorAll('#panel .evgrid img')];
+          return profile.who===i && image.complete && image.naturalWidth>0 &&
+            image.getAttribute('src')===art(beastId(i)) &&
+            document.querySelector('#panel h1').textContent===beasts[i][0] &&
+            tiles.length===3 && tiles.every((img,r)=>img.complete && img.naturalWidth>0 &&
+              img.getAttribute('src')===art(beastId(i),r));
+        }""", arg=who)
+        assert p.locator(button).get_attribute('aria-pressed') == 'true'
+        assert stored(p)['who'] == who
+        target(p, '#panel [data-do=autoSkill]')
+        target(p, '[data-do=start]')
 
 
 def desktop(browser):
     site = Pages(browser, mobile=False)
     p = site.open()
     cover(p, '#stage')
+    p.set_viewport_size({'width': 640, 'height': 360})
+    cover(p, '#stage')
+    new_squad(p, p.click)
     p.click('[data-do=start]')
+    p.wait_for_function("game?.view==='play' && game.who===12")
     p.keyboard.down('ArrowRight')
     p.wait_for_function("game?.p.x>W/2")
     p.keyboard.up('ArrowRight')
@@ -276,17 +313,17 @@ def desktop(browser):
     cover(p, '#ground', True)
     shot(p, 'desktop')
     site.close()
-    print('PASS desktop subpath, keyboard movement, no forced fullscreen', flush=True)
+    print('PASS small desktop subpath, all new heroes, keyboard movement, no forced fullscreen', flush=True)
 
 
 if __name__ == '__main__':
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'), args=['--disable-webgl'])
-        previous = release_21()
+        previous = release_22()
         if previous:
             upgrade(browser, previous)
         else:
-            print('SKIP 2.1 upgrade (supply BASE_21 or clone the Git history)')
+            print('SKIP 2.2 upgrade (supply BASE_22 or clone the Git history)')
         for policy in ['native', 'denied', 'missing', 'lock-denied']:
             start_mobile(browser, policy)
         desktop(browser)

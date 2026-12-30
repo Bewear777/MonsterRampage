@@ -7,7 +7,7 @@ const math=Object.create(Math);
 let seed;
 math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
 const {Run,dist}=Function('Math',src+'\nreturn {Run,dist}')(math);
-const bridge={view(){},sound(){},note(){},save(){},discover(){},evolved(){},unlock(){},finish(){},trail:-1};
+const bridge={autoSkill:false,view(){},sound(){},note(){},save(){},discover(){},evolved(){},unlock(){},finish(){},trail:-1};
 function pick(pool,order){
  return order.find(i=>pool.includes(i))??pool[0]
 }
@@ -45,7 +45,7 @@ function play(mode,diff,who,goal){
    let a=Math.atan2(b.y-p.y,b.x-p.x),d=dist(p,b);
    a+=Math.max(.26,Math.min(2.82,Math.PI*.5+(164-d)*.014));x=Math.cos(a);y=Math.sin(a)
   }
-  if(!p.scd)g.skill();
+  if(!bridge.autoSkill&&!p.scd)g.skill();
   if(!p.dcd&&(!b||dist(p,b)<135||g.traps.some(z=>z.t<.21)))g.dash();
   g.update(.04,{x,y})
  }
@@ -59,3 +59,9 @@ for(const mode of [0,1,2]){
  if(!process.argv[2])assert.equal(r.cleared,[20,8,35][mode])
 }
 if(process.env.STANDARD)for(const mode of [0,1,2])play(mode,1,5,mode===2?50:100);
+
+// The same basic movement/shop strategy, now relying on the automatic ultimate.
+if(process.env.MEADOW){
+ bridge.autoSkill=true;
+ for(let who=10;who<=12;who++)for(let mode of [0,1,2])play(mode,0,who,mode===2?25:100)
+}

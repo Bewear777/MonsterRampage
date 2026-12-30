@@ -7,6 +7,7 @@ import os
 import sys
 
 from playwright.sync_api import sync_playwright
+from entry import camp, new_squad
 
 target = sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / 'index.html'
 url = str(target) if str(target).startswith(('http://', 'https://')) else Path(target).resolve().as_uri()
@@ -163,6 +164,10 @@ def landscape(page):
         session.send('Input.dispatchTouchEvent', {'type':'touch'+event, 'touchPoints':fingers})
 
     fullscreen(page, touch)
+    # Slow software rendering can stretch this four-step gesture sequence past
+    # wave end or a level-up. Keep the opening enemies and postpone reinforcements
+    # and the shop so an unrelated modal cannot consume the next finger.
+    page.evaluate("game.spawnDelay=game.timer=180")
     for action in ['rotate','blur','hidden','cancel']:
         rotated=action=='rotate'
         # Supply raw physical coordinates. Do not use the game's own mapping.
@@ -182,9 +187,11 @@ def landscape(page):
         touch('Move',physical(191,275))
         page.wait_for_function("joy.x>.9 && game.p.walk && game.p.x>W/2")
         touch('Start',physical(191,275),dash)
-        assert page.evaluate("game.p.dcd>0 && joy.x>.9")
+        assert page.evaluate("game.p.dcd>0 && joy.x>.9"), (action, page.evaluate(
+            "({t:game.t,view:game.view,cd:game.p.dcd,joy:joy.x})"))
         touch('Start',physical(191,275),dash,skill)
-        assert page.evaluate("game.p.scd>0 && joy.x>.9")
+        assert page.evaluate("game.p.scd>0 && joy.x>.9"), (action, page.evaluate(
+            "({t:game.t,view:game.view,cd:game.p.scd,joy:joy.x})"))
         # Keep all three fingers down until the transition clears the joystick.
         if action=='rotate':
             side,bottom,top=47,21,0
@@ -253,6 +260,42 @@ def landscape(page):
     print('PASS portrait and landscape input, viewport resize, safe insets, three touches, rotation, pause, preview, shop and window-only resume')
 
 
+def new_hero_runs(page):
+    # Keep each run in its own mode. Emulate a phone with no system fullscreen.
+    page.add_init_script("""(()=>{
+        Element.prototype.requestFullscreen=undefined;
+        Element.prototype.webkitRequestFullscreen=undefined;
+        Object.defineProperty(screen.orientation,'lock',{value:undefined})
+    })()""")
+    page.reload()
+    page.tap('#nav [data-do=audio]')
+    for mode, (w, h) in enumerate([(320, 568), (667, 375), (390, 844)]):
+        resize(page, w, h)
+        who = 10 + mode
+        new_squad(page, page.tap, who)
+        page.tap(f'[data-do="mode:{mode}"]')
+        page.tap('[data-do=start]')
+        if mode == 1:
+            page.wait_for_function("game?.view==='evolve'")
+            page.locator('[data-do^="select:"]').first.tap()
+            # No skip tap. Wait for the close-up to return control to the gene picker.
+            page.wait_for_function("game.view==='gene'")
+            page.locator('#cinema').wait_for(state='hidden')
+            page.locator('[data-do^="select:"]').first.tap()
+        page.wait_for_function("game?.view==='play' && game.t>0")
+        assert page.evaluate("[game.who,game.mode,gameScreen.full]") == [who, mode, False]
+        page.tap('[data-do=skill]')
+        assert page.evaluate('game.p.scd>0')
+        camp(page)
+        page.reload()
+        page.tap('[data-do=resumeRun]')
+        page.wait_for_function("game?.view==='play' && game.t>0")
+        assert page.evaluate("[game.who,game.mode]") == [who, mode]
+        camp(page)
+        page.tap('[data-do="squad:5"]')
+    print('PASS three new heroes, 3 modes, automatic evolution return, skill and reload')
+
+
 def desktop(page):
     page.keyboard.press('Enter')
     page.wait_for_function("game?.view==='play'")
@@ -275,8 +318,8 @@ with sync_playwright() as pw:
     args = ['--disable-webgl'] if os.getenv('NO_WEBGL') else ['--enable-unsafe-swiftshader']
     browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'), args=args)
     errors = []
-    for test in [landscape, desktop]:
-        page = open_page(browser, errors, test == landscape)
+    for test in [landscape, desktop, new_hero_runs]:
+        page = open_page(browser, errors, test != desktop)
         try:
             test(page)
         finally:

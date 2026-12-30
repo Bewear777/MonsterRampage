@@ -9,8 +9,11 @@ const organBadge=i=>'<i class="emblem organ"><img src="'+organArt(i)+'" alt=""><
 const coin=n=>'<span class="money">'+ico('coin')+n+'</span>',badge=(k,c='#ec8d26')=>'<i class="emblem" style="background:linear-gradient(145deg,'+c+',color-mix(in srgb,'+c+' 78%,#341935))">'+ico(k)+'</i>',chip=(s,c='')=>'<span class="chip '+c+'">'+s+'</span>';
 const star=n=>'<span class="stars">'+'★'.repeat(n)+'</span>',actions=(...s)=>'<div class="actions">'+s.join('')+'</div>';
 const storage='chompevo-v1';
-let profile={who:5,mode:0,runRaid:null,runLoop:null,loopBest:[0,0,0],raidBest:0,raidWins:0,hunted:[],marks:[],rushRecord:0,diff:1,audio:true,effects:80,shake:1,trail:-1,book:[],ev:[],unlocked:[],best:0,wins:0,run:null},disk=true;
+let profile={who:5,mode:0,runRaid:null,runLoop:null,loopBest:[0,0,0],raidBest:0,raidWins:0,hunted:[],marks:[],rushRecord:0,diff:1,audio:true,autoSkill:false,filmMotion:true,effects:80,shake:1,trail:-1,book:[],ev:[],unlocked:[],best:0,wins:0,run:null},disk=true;
 try{Object.assign(profile,JSON.parse(localStorage.getItem(storage)||'{}'))}catch{disk=false}
+profile.autoSkill=profile.autoSkill===true;
+profile.filmMotion=profile.filmMotion!==false;
+if(!Number.isInteger(profile.who)||!beasts[profile.who])profile.who=5;
 if(!Number.isFinite(profile.effects))profile.effects=80;
 profile.effects=clamp(Math.round(profile.effects),0,100);
 if(![0,1,2].includes(profile.shake))profile.shake=1;
@@ -48,15 +51,23 @@ function nav(){
  const full=gameScreen.full;
  const expand='<button class="round expand" data-do="full" aria-label="'+(full?'退出全屏':'横屏全屏')+'" title="'+(full?'退出全屏':'横屏全屏')+'">'+ico('fullscreen')+'<span>'+(full?'退出':'全屏')+'</span></button>';
  html('nav',expand+round('book','book','冒险图鉴')+round('audio',profile.audio?'sound':'mute',profile.audio?'关闭声音':'开启声音')+round('settings','gear','游戏设置'))}
+function optionSwitch(key,label){
+ return '<button type="button" class="optionSwitch" role="switch" aria-checked="'+profile[key]+'" data-do="'+key+'">'+label+'<i aria-hidden="true"></i></button>'
+}
+function toggleOption(key){
+ profile[key]=!profile[key];save();
+ for(const button of document.querySelectorAll('[data-do="'+key+'"]'))
+  button.setAttribute('aria-checked',profile[key])
+}
 function roster(){
  let i=profile.who,h=beasts[i],cp=currentSave();
  el('big').src=art(beastId(i));el('big').alt=h[0];
  let node=el('hero');node.dataset.do='inspect';node.style.animation='none';void node.offsetWidth;node.style.animation='';
- let batch=i>=5?5:0;
- html('squad',btn('squad:5',ico('star')+'星光小队',batch?'on':'')+btn('squad:0',ico('paw')+'森林小队',batch?'':'on'));
- html('roster',ids(5).map(m=>{let j=batch+m,b=beasts[j];return '<button class="pick '+(j===i?'on':'')+'" style="--hue:'+b[10]+'" data-do="beast:'+j+'" aria-pressed="'+(j===i)+'">'+heroPic(j)+'<span>'+b[0]+'</span>'+(i===j?'<i>'+ico('check')+'</i>':'')+'</button>'}).join(''));
+ let batch=i>=10?10:i>=5?5:0;
+ html('squad',btn('squad:5',ico('star')+'星光',batch===5?'on':'')+btn('squad:0',ico('paw')+'森林',batch===0?'on':'')+btn('squad:10',ico('dna')+'花谷',batch===10?'on':''));
+ html('roster',ids(min(5,beasts.length-batch)).map(m=>{let j=batch+m,b=beasts[j];return '<button class="pick '+(j===i?'on':'')+'" style="--hue:'+b[10]+'" data-do="beast:'+j+'" aria-pressed="'+(j===i)+'">'+heroPic(j)+'<span>'+b[0]+'</span>'+(i===j?'<i>'+ico('check')+'</i>':'')+'</button>'}).join(''));
  let detail=(a,k,t,d,hot)=>'<div class="detail"><i class="'+(hot?'hot':'')+'">'+ico(k)+'</i><div class="copy"><b><small>'+a+'</small>'+t+'</b><p>'+d+'</p></div></div>';
- html('panel','<div class="bio">'+badge(parts[h[9]][4],['#ff7b32','#f55551','#249a9c','#9670eb','#29be91','#42b8de','#f29d1a','#43a87c','#318adc','#9864df'][i])+'<h1>'+h[0]+'</h1>'+chip(h[2],'green')+'</div>'+
+ html('panel','<div class="bio">'+badge(parts[h[9]][4],['#ff7b32','#f55551','#249a9c','#9670eb','#29be91','#42b8de','#f29d1a','#43a87c','#318adc','#9864df','#d28b13','#ec6497','#31a878'][i])+'<h1>'+h[0]+'</h1>'+chip(h[2],'green')+optionSwitch('autoSkill','自动大招')+'</div>'+
  detail('天赋','dna',h[3],h[4],false)+detail('主动',parts[h[9]][4],h[5],h[6],true)+
  '<div class="divider">进化分支</div><div class="evgrid">'+h[11].map((e,j)=>btn('detail:'+j,'<i>'+heroPic(i,j)+'</i>'+e[0],'')).join('')+'</div>'+
  '<div class="line mode"><b>模式</b><div class="seg">'+modes.map((v,k)=>btn('mode:'+k,v,k===profile.mode?'on':'')).join('')+'</div></div>'+
@@ -82,6 +93,8 @@ function settings(){
  lineIcon(badge('claw','#d97a32'),'音效音量',sliders)+
  lineIcon(badge('burst','#ca6156'),'震屏'+(matchMedia('(prefers-reduced-motion: reduce)').matches?' · 系统已减弱动态效果':''),motion)+
  lineIcon(badge('fullscreen','#3b9abb'),'显示模式',btn('full',gameScreen.full?'退出全屏':'横屏全屏','btn alt'))+
+ lineIcon(badge('bolt','#d7922b'),'战斗辅助',optionSwitch('autoSkill','自动大招'))+
+ lineIcon(badge('dna','#5885d4'),'进化镜头',optionSwitch('filmMotion','动态特写'))+
  '<h3>足迹 · 通关任意模式解锁</h3><div class="seg">'+options+'</div>'+
  '<div class="read"><div><b>存档</b><p>'+(disk?'三种模式各有一个存档位。每波开始和购物后自动保存在本机浏览器。':'浏览器限制了存储，本次进度仅在页面打开时有效。')+'线上和离线进度分别保存。</p></div></div>'),actions(btn('close','完成','btn jade')),'narrow','close')
 }
@@ -102,18 +115,21 @@ document.addEventListener('click',event=>{
  for(const node of chosen.parentNode.children)node.classList.toggle('on',node===chosen)
 });
 function guide(idx=0){
- activeModal='book';tabIndex=idx;let tabs=['玩法','器官','基因','联动','首领','收藏'],intro=['最佳波次 '+profile.best+' / 20　·　通关 '+profile.wins+' 次','同名同星自动合成，最多 6 槽、4 星。','已发现 '+profile.book.length+' / '+genes.length+'　·　同系 2、4、6 张激活共鸣','搭配器官和基因，解锁特殊组合。','击败首领 '+profile.hunted.length+' / 8　·　战斗超过 60 秒首领狂暴。','已进化 '+profile.ev.length+' / 30　·　已通关 '+profile.marks.length+' / 10 只怪兽'];
+ activeModal='book';tabIndex=idx;let tabs=['玩法','器官','基因','联动','首领','收藏'],intro=['最佳波次 '+profile.best+' / 20　·　通关 '+profile.wins+' 次','同名同星自动合成，最多 6 槽、4 星。','已发现 '+profile.book.length+' / '+genes.length+'　·　同系 2、4、6 张激活共鸣','搭配器官和基因，解锁特殊组合。','击败首领 '+profile.hunted.length+' / 8　·　战斗超过 60 秒首领狂暴。','已进化 '+profile.ev.length+' / '+beasts.length*3+'　·　已通关 '+profile.marks.length+' / '+beasts.length+' 只怪兽'];
  let header='<div class="tabs">'+tabs.map((s,i)=>btn('book:'+i,s,idx===i?'on':'')).join('')+'</div>',body='';
  if(!idx)body=[
- ['paw','怪兽大暴走 2.2 · 全屏出发','左半屏拖动摇杆移动，右手点冲刺或专属技，靠近敌人自动攻击。点全屏或开始游戏会尝试横屏。系统不支持时，横过手机就能操作旋转后的画面。电脑用 WASD 或方向键移动，空格或 Shift 冲刺，E 或 J 释放专属技，Esc 或 P 暂停。'],
+ ['paw','怪兽大暴走 2.3 · 花谷小队','左半屏拖动摇杆移动，右手点冲刺或专属技，靠近敌人自动攻击。点全屏或开始游戏会尝试横屏。系统不支持时，横过手机就能操作旋转后的画面。电脑用 WASD 或方向键移动，空格或 Shift 冲刺，E 或 J 释放专属技，Esc 或 P 暂停。'],
+ ['bolt','自动大招','在选角页或暂停设置中开启自动大招。专属技冷却完毕，有活着的敌人进入有效范围就会施放。随时可以手动抢先释放。橙色本能条满时的暴走仍会独立触发。'],
  ['star','野外奇遇','靠近宝箱、糖心、金币和星火即可拾取。星火让伤害提高 24%，持续 8 秒。站在泉眼、孵化巢或挑战旗旁，松开摇杆等待蓄力。限时击败标记精英可得赏金。'],
+ ['bolt','双星引线 · 第 2 波起','靠近金星，6 秒内赶到蓝星。连线放电并获得 4 金，击中至少 2 个敌人另得星火。'],
+ ['ice','霜光镜塔 · 第 4 波起','在塔边停步 0.6 秒得 8 护盾。7 秒内反射最多 8 枚敌弹，第 3 枚奖励 4 金。两项奇遇结算时已有星火可多拿 2 金。'],
  ['fire','借助地形','用火焰点燃草丛，灼烧 3 秒。用雷电让水洼导电 2 秒。两种效果都只伤敌人，冷却 5 秒。'],
  ['gear','装备外观','器官会随槽位和星级改变外观。基因和移植也会留下印记。在商店、暂停或选择奖励时，点怪兽放大查看。'],
  ['claw','首领连战 · 最佳 '+profile.raidBest+' / 8　通关 '+profile.raidWins+' 次','5 级出发，自带三件双星器官。每章的两只首领会随机决定出场顺序。打完第 2、4 战进化，第 2、4、6 战获得虹彩基因。'+(profile.rushRecord?'最快连战用时 '+time(profile.rushRecord)+'。':'' )],
  ['burst','无尽模式 · 最高通过 '+max(...profile.loopBest)+' 波','从第 1 波开始，也可在冒险通关后带着原构筑继续。每 5 波选一名首领。通过第 20 波后，每章选择一个持续 5 波的异变，打败强化首领取得永久成长。<br>'+diffs.map((d,i)=>d+' '+profile.loopBest[i]+' 波').join('　')],
  ['star','金果争夺','冒险和无尽模式的偶数普通波会出现一颗金果。在 11 秒内靠近它，立得 9 金和 15 护盾。'],
- ['dash','闪避与暴走','迎着敌人或飞弹冲刺能触发完美闪避。橙色本能条满后自动暴走，直接命中以金色暴击显示原有的 1.55 倍伤害，攻速提高并触发种族能力。'],
- ['dna','长成新模样','收集绿色经验晶石，蓝条满后选择成长。5 级选择进化路线，10、15 级沿这条路线蜕变。每两波抽取基因，最多装 6 个。'],
+ ['dash','闪避与暴走','迎着敌人或飞弹冲刺能触发完美闪避。橙色本能条满后自动暴走，直接命中以金色暴击显示原有的 1.55 倍伤害，攻速提高并触发种族能力。花谷小队暴走时，蜜团蜂召出工蜂并加盾，泡泡螈回血并掀起冰环，芽角鹿发射八片叶刃。'],
+ ['dna','长成新模样','收集绿色经验晶石，蓝条满后选择成长。5 级选择进化路线，10、15 级沿这条路线蜕变。特写期间战斗暂停，可跳过。关闭动态特写或开启系统减弱动态效果时会展示静态对比。每两波抽取基因，最多装 6 个。'],
  ['egg','伙伴与冒险','第 3 波后可去孵化室，重选同一伙伴可进化。试炼巢穴能获得虹彩基因，精英有护盾、疾跑、分裂或吸血能力。'],
  ['coin','商店与利息','每波结算，每存 10 金得 1 金利息，最多 5 金。购买同星器官会连锁升星，点击已装器官可出售。'],
  ['shield','挑战首领','冒险第 5、10、15、20 波，从两位首领中选择一位。前 3 次获胜可移植器官并抽取虹彩基因，最后一次解锁新足迹。红色预警圈和红色飞弹要及时躲开。']
@@ -125,7 +141,7 @@ function guide(idx=0){
  if(idx===5)body=beasts.map((b,i)=>'<h3>'+b[0]+' '+chip(profile.marks.includes(i)?'已通关':'未通关',profile.marks.includes(i)?'green':'')+'</h3><div class="collection">'+b[11].map((v,j)=>'<div class="'+(profile.ev.includes(i*3+j)?'got':'')+'">'+heroPic(i,j)+'<b>'+v[0]+'</b><small>'+(profile.ev.includes(i*3+j)?'已发现':'未进化')+'</small></div>').join('')+'</div>').join('');
  sheet('冒险图鉴',intro[idx],list(body),'','','close',header)
 }
-const bridge={sound,note:s=>note(s,game?.view==='play'),get trail(){return profile.trail},
+const bridge={sound,get autoSkill(){return profile.autoSkill},cinema:true,note:s=>note(s,game?.view==='play'),get trail(){return profile.trail},
  view:display,save:shop=>{profile[saveKey(game.mode)]=JSON.parse(JSON.stringify(game.checkpoint(shop)));save()},
  discover:i=>{if(!profile.book.includes(i))profile.book.push(i);save()},
  evolved:()=>{let k=game.cfg;if(!profile.ev.includes(k))profile.ev.push(k);save()},
@@ -174,6 +190,7 @@ function shop(g){
 }
 function display(v){
  let g=game;cancelAnimationFrame(anim);resetInput();hideSheet();activeModal=v;seq++;lastView=v;
+ if(v==='cinema'){Evolution.show(g);return}
  if(v==='play'){hideSheet();setupHUD();last=performance.now();music.volume=.32;anim=requestAnimationFrame(loop);return}
  clearTimeout(bannerID);el('banner').className='';
  if(v==='pause'||v==='status'){

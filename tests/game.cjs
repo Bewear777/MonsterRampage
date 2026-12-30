@@ -6,10 +6,10 @@ const source=['data.js','game.js','encounters.js','terrain.js'].map(name=>readFi
 const tests=String.raw`const assert=require("node:assert/strict");
 let count=0;
 const b={view(){},sound(){},note(){},save(){},discover(){},evolved(){},unlock(){},finish(){},trail:-1};
-assert.deepEqual([beasts.length,genes.length,parts.length,roads.length,mates.length,grafts.length,anomalies.length],[10,72,15,9,10,8,6]);
+assert.deepEqual([beasts.length,genes.length,parts.length,roads.length,mates.length,grafts.length,anomalies.length],[13,72,15,9,13,8,6]);
 for(let i=0;i<72;i++){
- let g=new Run(i%10,1,b);g.wave=3+i%17;g.route=i%3;g.phase=i%3+1;
- let pool=ids(72).filter(k=>fam(k)===fam(i)&&k!==i);g.gen=[i,...drawN(pool,5)];g.org=ids(6).map(j=>({id:(i+j)%15,star:2,cd:0}));g.pet=(i+1)%10;g.petLv=2;
+ let g=new Run(i%beasts.length,1,b);g.wave=3+i%17;g.route=i%3;g.phase=i%3+1;
+ let pool=ids(72).filter(k=>fam(k)===fam(i)&&k!==i);g.gen=[i,...drawN(pool,5)];g.org=ids(6).map(j=>({id:(i+j)%15,star:2,cd:0}));g.pet=(i+1)%mates.length;g.petLv=2;
  g.start();g.skill();g.dash();
  for(let j=0;j<320;j++){g.update(.04,{x:cos(j/20),y:sin(j/20)});if(g.view!=='play')break;for(let e of [g.p,...g.shots,...g.en,...g.allies,...g.drops]){assert(Number.isFinite(e.x+e.y));count++}}
  assert(Number.isFinite(g.p.hp));assert(g.gen.length<=6);

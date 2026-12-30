@@ -33,7 +33,7 @@ function patchDiff(a,b,x,y,r){
 }
 const sockets=[[81,169],[279,169],[103,238],[257,238],[89,92],[271,92]];
 let seen=0,least=Infinity;
-for(let who=0;who<10;who++)for(let route=-1;route<3;route++){
+for(let who=0;who<13;who++)for(let route=-1;route<3;route++){
  const g=new Run(who,1,bridge);
  g.phase=route<0?0:3;g.route=route;g.org=[];
  const bare=render(g);
@@ -56,6 +56,32 @@ for(let who=0;who<10;who++)for(let route=-1;route<3;route++){
   assert.equal(Models.signature(restored),Models.signature(g));
   assert.deepEqual(render(restored),full)
  }
+}
+// New routes must add actual geometry at each level, not just recolour it.
+for(let who=10;who<13;who++){
+ const g=new Run(who,1,bridge);
+ assert.equal(beastId(who),who+17);
+ g.org=[];
+ const bare=render(g),forms=[bare];
+ for(let route=0;route<3;route++){
+  let count=0;
+  for(let phase=1;phase<=3;phase++){
+   Object.assign(g,{phase,route});
+   const pixels=render(g);
+   for(const old of forms)assert(patchDiff(old,pixels,180,150,149)>240,'indistinct stage '+[who,route,phase]);
+   forms.push(pixels);
+   const model=Models.build(beastId(who),route,phase);
+   let meshes=0;
+   model.traverse(o=>{if(o.isMesh)meshes++});
+   assert(meshes>count,'missing structural growth '+[who,route,phase]);
+   count=meshes
+  }
+ }
+ // Pet indices 10-12 used to collide with the anomaly range.
+ g.pet=who;g.petLv=2;g.mod=who-10;
+ const model=Models.build(beastId(who),2,3,[],false,g);
+ assert(model.getObjectByName('crest:'+(24+who)));
+ assert(model.getObjectByName('crest:'+(40+g.mod)))
 }
 const g=new Run(0,1,bridge);
 for(let id=0;id<15;id++){
@@ -92,4 +118,4 @@ for(const [field,value] of Object.entries({atk:.082,base:129,rate:.079,speed:230
  let a=render(g);g.p[field]=value;
  assert(patchDiff(a,render(g),180,231,34)>15,'permanent scale '+field)
 }
-console.log('PASS 10 heroes, 30 final forms, '+seen+' visible socket checks (minimum '+least+' changed pixels), 15 organs, tiers 1–4, 72 genes, 24 grafts, upgrades, fusion, sale, restore & fallback cache.');
+console.log('PASS 13 heroes, 39 final forms, 27 growth stages, '+seen+' visible socket checks (minimum '+least+' changed pixels), 15 organs, tiers 1–4, 72 genes, 24 grafts, upgrades, fusion, sale, restore & fallback cache.');

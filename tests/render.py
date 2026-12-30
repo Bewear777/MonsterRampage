@@ -1,8 +1,12 @@
-"""Changes in actual battle pixels for all forms, using the offline file.
+"""Changes in actual battle pixels for all forms, using the offline file by default.
+Pass index.html as the first argument to test the source before packaging.
 Only manual renders are issued. Auto switching stays out of this renderer test."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 import os
+import sys
+
+source = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "MonsterRampage-offline.html"
 
 with sync_playwright() as pw:
     args=['--disable-webgl'] if os.getenv('NO_WEBGL') else ['--enable-unsafe-swiftshader']
@@ -10,10 +14,14 @@ with sync_playwright() as pw:
     p=b.new_page(viewport={'width':844,'height':390},is_mobile=True,has_touch=True)
     errors=[]
     p.on("pageerror",lambda err: errors.append(str(err)))
-    p.goto((Path(__file__).resolve().parents[1]/'MonsterRampage-offline.html').as_uri())
+    p.goto(source.resolve().as_uri())
+    assert p.evaluate("beasts.length===13 && beasts.every(b=>b[11].length===3)")
     p.evaluate("""async()=>{
       profile.audio=false;start();cancelAnimationFrame(anim);
-      await Promise.all(ids(10).flatMap(i=>[-1,0,1,2].map(r=>sprite(beastId(i),r).decode())));
+      const heroes=beasts.flatMap((_,i)=>[-1,0,1,2].map(r=>sprite(beastId(i),r)));
+      await Promise.all(heroes.map(img=>img.decode()));
+      if(new Set(heroes.map(img=>img.src)).size!==52)throw Error('Reused hero sprite');
+      if(heroes.some(img=>!img.naturalWidth||!img.naturalHeight))throw Error('Empty hero sprite');
       window.probe=(who,route)=>{
         const g=game=new Run(who,1,bridge);g.start();cancelAnimationFrame(anim);
         g.route=route;g.phase=route<0?0:3;g.en=[];g.allies=[];g.org=[];
@@ -41,7 +49,7 @@ with sync_playwright() as pw:
     mode=p.evaluate("paint.mode()")
     assert mode==('兼容' if os.getenv('NO_WEBGL') else '3D'),mode
     samples=[]
-    for i in range(10):
+    for i in range(13):
         for r in range(-1,3):
             changed=p.evaluate("a=>probe(...a)",[i,r])
             assert min(changed)>400,(i,r,mode,changed)
@@ -51,5 +59,5 @@ with sync_playwright() as pw:
     p.evaluate("()=>{for(let i=0;i<3;i++) paint.frameBudget(250);paint.render(game)}")
     assert p.evaluate('paint.mode()')=='兼容'
     assert not errors,errors[:3]
-    print('PASS',mode,len(samples),'mixed and duplicate loadouts, minimum changed pixels',min(samples))
+    print('PASS 13 heroes and 39 evolutions',mode,len(samples),'mixed and duplicate loadouts, minimum changed pixels',min(samples))
     b.close()

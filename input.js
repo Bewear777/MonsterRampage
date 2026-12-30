@@ -4,7 +4,7 @@ function setupHUD(){
  '<div class="gear">'+g.org.map(o=>'<span style="color:'+inkFx[o.id]+'">'+'<img src="'+organArt(o.id)+'" alt="'+parts[o.id][0]+'">'+'<small>'+'★'.repeat(o.star)+'</small></span>').join('')+'</div>'+
  (g.grade?'<div class="bossbar"><div class="meter"><i id="bossHp"></i><span id="bossName">'+bossNames[g.foe]+'</span></div></div>':'')+
  '<div class="helpbar">WASD 移动　空格 冲刺　E 技能　Esc 暂停</div>');
- html('controls',btn('dash',ico('dash')+'<b>冲刺</b><i id="dc"></i>','action')+btn('skill',ico(parts[beasts[g.who][9]][4])+'<b>专属技</b><i id="sc"></i>','action big'));
+ html('controls',btn('dash',ico('dash')+'<b>冲刺</b><i id="dc"></i>','action')+btn('skill',ico(parts[beasts[g.who][9]][4])+'<b>'+(profile.autoSkill?'自动大招':'专属技')+'</b><i id="sc"></i>','action big'));
  hud()
 }
 function hud(){
@@ -65,7 +65,12 @@ function trigger(key){
 }
 function handle(cmd){
  let [a,b]=cmd.split(':'),i=Number(b),g=game;
- if(a==='squad'){if((profile.who<5)!==(i===0)){profile.who=profile.who%5+i;save();roster()}return}
+ if(a==='skipFilm'){Evolution.finish();return}
+ if(a==='autoSkill'||a==='filmMotion'){toggleOption(a);return}
+ if(a==='squad'){
+  if(Math.floor(profile.who/5)*5!==i){profile.who=i+profile.who%min(5,beasts.length-i);save();roster()}
+  return
+ }
  if(a==='mode'){profile.mode=i;save();roster();return}
  if(a==='beast'){profile.who=i;save();roster();return}
  if(a==='diff'){profile.diff=i;save();roster();return}
@@ -157,6 +162,10 @@ for(let ev of ['pointerup','pointercancel','lostpointercapture'])window.addEvent
 window.addEventListener('keydown',e=>{
  let k=e.code;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k)&&game?.view==='play')e.preventDefault();
  if(e.repeat)return;
+ if(game?.view==='cinema'){
+  if(['Escape','Enter','Space'].includes(k)){e.preventDefault();Evolution.finish()}
+  return
+ }
  if(k==='Escape'||k==='KeyP'){if(game?.view==='play')openPause();else if(['book','settings','peek','outfit','sell','overwrite'].includes(activeModal))handle('close');else if(game&&['pause','status','gate'].includes(game.view))handle('back');return}
  if(!game&&el('modal').hidden&&k==='Enter'&&document.activeElement?.tagName!=='BUTTON'){awake();handle('start');return}
  if(game?.view==='play'){sticky[k]=true;

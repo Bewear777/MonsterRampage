@@ -90,6 +90,7 @@ function dragonHead(p,c,v,l){
 function build(id,v=-1,l=0,org=[],detail=false,run=null){
  high=detail;let p=new T.Group(),c=skins[id],d=0x6a2840;
  if(id>=14&&id<=18)return critter(p,id,v,l,org,run);
+ if(id>=27&&id<=29)return meadow(p,id,v,l,org,run);
  if(id>=19)return king(p,id);
  if(id>4)return mob(id,p);
  if(l>=2)c=[[0xff4821,0xa33732,0xd9475b],[0xffefb8,0xe788fb,0xffb97e],[0x388cca,0xd48c28,0x6967b9],[0xf17cdf,0x959bff,0x55cbed],[0x36b6fb,0xd8bc50,0x3ec78c]][id][v];
@@ -322,7 +323,7 @@ function equip(b,id,org,g){
  // Crescent of boss transplants, companion and anomaly above the ears.
  const crests=g.grafts.slice();
  if(g.pet>=0)crests.push(24+g.pet);
- if(g.mod>=0)crests.push(34+g.mod);
+ if(g.mod>=0)crests.push(40+g.mod);
  if(!crests.length)return;
  const tones=[0x4dffba,0xae6bf5,0xff7f39,0xda50fb,0xffbc22,0x7ae4ff,0xfd4f36,0x5029a7];
  const len=crests.length,step=Math.min(.383,2.19/Math.max(1,len-1));
@@ -332,7 +333,7 @@ function equip(b,id,org,g){
   const x=(i-(len-1)/2)*step,crest=obj(b,...arc(x),-.394,0,-.418*x);
   crest.name='crest:'+v;
   crest.scale.setScalar(Math.min(1,step/.359));
-  if(v>=34){
+  if(v>=40){
    const c=[0xff6026,0xffc728,0x45ffbe,0xff4d50,0x9c4afb,0x23ed8e][g.mod];
    tor(crest,coal,0,0,0,.139,.043);star(crest,c,0,0,.061,.17);return
   }
@@ -487,6 +488,278 @@ function critter(p,id,v,l,org,run){
  }
  equip(b,id,org,run);return p
 }
+
+
+// Expedition companions use the same face proportions, animation joints and
+// accessory sockets as the original squad. Local +Z points towards the player.
+function meadow(p,id,v,l,org,run){
+ const b=obj(p);b.name='body';
+ const k=id-27,body=[0xffbc18,0xffa8bd,0x35cb94][k],boots=[0x442435,0xff80ad,0x184c4b][k];
+ const milk=0xfff2cf,choco=0x48263a;
+ // Short bouncing legs and mitten paws. All joints are direct children of
+ // the body so rig() can split their geometry without losing a transform.
+ oval(b,body,0,.738,0,.662,.68,.594);
+ if(!k){
+  oval(b,choco,0,.762,.01,.678,.323,.61);
+  oval(b,choco,0,.388,.013,.562,.219,.497);
+  let t=obj(b,0,.59,-.325);t.name='tail';
+  oval(t,body,-.262,.04,-.454,.438,.39,.501);
+  cone(t,choco,-.68,.05,-.665,.19,.679,1.387,-.26);
+ }else{
+  oval(b,milk,0,.658,.293,.52,.54,.369);
+  if(k===1){
+   let t=obj(b,0,.514,-.35);t.name='tail';
+   sweep(t,body,[[0,0,0,.304],[-.51,-.112,-.37,.247],[-.94,.09,-.462,.166],[-1.199,.391,-.372,.007]]);
+   oval(t,0xf45591,-.91,.13,-.441,.489,.232,.086,.47)
+  }else{
+   let t=obj(b,0,.602,-.43);t.name='tail';
+   oval(t,milk,-.53,.092,-.222,.406,.233,.196,-.51)
+  }
+ }
+ each(s=>{
+  let leg=obj(b,s*.385,.235,.155,0,s*.163);leg.name='leg';
+  oval(leg,k===2?body:boots,0,.045,0,.266,.266,.318);
+  oval(leg,k===2?boots:k?0xffc6d7:choco,0,-.072,.108,.272,.171,.302);
+  if(k===1)for(let j=-1;j<=1;j++)oval(leg,milk,.121*j,-.053,.329-.024*Math.abs(j),.077,.078,.103);
+  let arm=obj(b,.636*s,.83,.193,.218,.215*s,.446*s);arm.name='arm';
+  oval(arm,body,0,.014,0,.229,.356,.237);
+  oval(arm,k===1?0xffc5d5:boots,0,-.183,.046,.221,.214,.225);
+  if(!k||k===2)tor(arm,k?gold:milk,0,-.082,.021,.215,.035,1.44)
+ });
+ const h=obj(b,0,1.62,.062,-.061);
+ if(!k)honey(b,h,v,l);
+ if(k===1)axolotl(b,h,v,l);
+ if(k===2)fawn(b,h,v,l);
+ equip(b,id,org,run);return p
+}
+function glass(p,c,x,y,z,w,h,d,a){
+ let mesh=oval(p,c,x,y,z,w,h,d,a);
+ // Keep shared solid materials intact, including horns of this same colour.
+ mesh.material=mat['glass'+c]??=new T.MeshBasicMaterial({color:c,transparent:true,opacity:.57,depthWrite:false});
+ return mesh
+}
+function comb(p,x,y,z,a,c){
+ let cell=obj(p,x,y,z,-.12);cell.scale.setScalar(a);
+ let corners=Array.from({length:6},(_,j)=>[Math.sin(j*Pi/3),Math.cos(j*Pi/3)]);
+ face(cell,0xffbd29,corners,.146);
+ let inset=obj(cell,0,0,.176);inset.scale.setScalar(.775);
+ face(inset,c,corners,.07);
+ oval(inset,bone,-.36,.411,.096,.124,.203,.045,-.53)
+}
+function honey(b,h,v,l){
+ const goldfur=0xffbd1e,black=0x402338,orange=0xff8320,milk=0xfff8ce;
+ const accent=l>1?[0xff4267,0x36e7fa,0x81ffb2][v]:gold;
+ // A dark flight hood, bright face and a tapering stripe over the forehead.
+ oval(h,black,0,.074,-.068,.987,.866,.862);
+ oval(h,goldfur,0,-.032,.073,.953,.805,.834);
+ oval(h,0xffd74b,0,-.239,.194,.941,.509,.751);
+ sweep(h,black,[[0,.769,.16,.19],[0,.713,.423,.167],[0,.556,.627,.108],[0,.402,.794,.005]]);
+ each(s=>{
+  let wing=obj(b,s*.432,1.105,-.433,.062,.206*s,-.093*s);wing.name='wing';wing.scale.x=s;
+  const wingSize=v===0?1+.094*l:1;
+  wing.scale.multiplyScalar(wingSize);
+  for(let j=0;j<2;j++){
+   const panel=obj(wing,.204,.037,-.046*j,0,0,j?-1.634:-.87);
+   const size=j?.546:.783;
+   glass(panel,j?0x9ae7ff:0xcdfeff,0,size,0,.261,size,.082,0);
+   const arc=[];
+   for(let i=0;i<=10;i++){const a=i*Pi/5;arc.push([.261*Math.sin(a),size*(1-Math.cos(a)),0,.026])}
+   sweep(panel,0x68cfe8,arc);
+   sweep(panel,0xe7faff,[[0,.036,.071,.022],[-.022,size,.079,.025],[-.115,1.801*size,.054,.009]])
+  }
+  // Flexible antennae, a tiny pollen pouch and bright reflected light.
+  sweep(h,black,[[.406*s,.577,-.112,.075],[.55*s,.955,-.081,.056],[.751*s,1.069,.118,.04]]);
+  oval(h,black,.77*s,1.072,.118,.133);oval(h,goldfur,.767*s,1.086,.173,.119);
+  oval(h,bone,.736*s,1.129,.264,.032);
+  eye(h,s,.409,-.031,.836,.263,0xf6871a,.157);
+  oval(h,0xff7765,s*.635,-.254,.768,.131,.07,.047,0,0,.489*s);
+  if(v===0){
+   for(let j=0;j<l;j++)comb(b,s*(1.131+.243*j),1.728+j*.327,-.364,.231,j%2?orange:accent);
+   if(l===3)star(b,accent,s*1.779,2.666,-.275,.136)
+  }
+  if(v===1){
+   let lance=obj(b,s*.811,.711,.363,.225,0,-s*.649);
+   lance.scale.setScalar(.72+.133*l);
+   oval(lance,black,0,0,0,.314,.344,.305);
+   cone(lance,gold,0,.473,0,.239,.839);
+   for(let i=0;i<l;i++)tor(lance,i%2?accent:black,0,.176+.138*i,0,.211-.037*i,.045,1.414,0,-.26);
+   if(l>=2)gem(lance,accent,0,.935,0,.084,.204,.086);
+   if(l===3){gem(b,orange,s*1.43,1.548,-.336,.225,.993,.144,-.648*s);gem(b,black,s*1.53,1.016,-.318,.134,.618,.114,-1.139*s)}
+  }
+  if(v===2){
+   for(let j=0;j<l;j++)comb(b,s*(.852+.105*j),.627+.392*j,.42-.171*j,.357,j%2?accent:orange);
+   if(l>=2)comb(b,s*1.413,1.052,-.164,.366,orange);
+   if(l===3)comb(b,s*1.622,1.64,-.243,.346,accent)
+  }
+ });
+ smile(h,-.336,.926,.612,0);
+ tor(b,orange,0,.994,0,.532,.107,1.51);
+ comb(b,0,.89,.689,.168,accent);
+ if(v===0){
+  let tiara=obj(h,0,.801,.258,-.105);tiara.scale.setScalar(.574+.165*l);
+  tor(tiara,gold,0,0,0,.354,.059,1.51);
+  for(let j=-1;j<=1;j++)cone(tiara,gold,.251*j,.16,0,.138,.551-.163*Math.abs(j),-.322*j);
+  gem(tiara,accent,0,.174,.244,.131,.189,.106)
+ }
+ if(v===1)gem(h,accent,0,.526,.81,.112,.197,.086);
+ if(v===2)each(s=>{for(let j=0;j<l;j++)comb(h,s*(.178+.217*j),.509-.069*j,.745-.066*j,.123,accent)})
+}
+
+function axolotl(b,h,v,l){
+ const milk=0xfff5dc,petal=l>1?[0xff8ba6,0x6ad8e7,0x9d82f4][v]:0xffa8be;
+ const plume=l>1?[0xea3566,0x298de3,0x5537a7][v]:0xeb3a70;
+ const tip=l>1?[0xffbd4d,0xa1fff3,0x44fff8][v]:0xff7899;
+ oval(h,petal,0,0,0,1.013,.802,.846);
+ oval(h,petal,0,-.215,.082,1.042,.571,.802);
+ oval(h,milk,0,-.462,.279,.727,.325,.57);
+ oval(h,0xfff0dc,-.38,.451,.638,.122,.052,.032,.338,-.42,-.303);
+ oval(h,0xffffff,-.199,.498,.641,.043,.032,.028);
+ each(s=>{
+  // Three feathery gills per cheek, rooted behind the face.
+  for(let j=0;j<3;j++){
+   const gill=obj(h,.803*s,.237-j*.199,-.121,0,.087*s,-s*(.733+j*.673));
+   let u=[.781,.694,.55][j]*(1+.048*l);
+   sweep(gill,plume,[[0,0,0,.113],[s*.051,u*.47,0,.145],[s*.025,u*.836,0,.101],[-.048*s,u,0,.012]]);
+   for(let n=0;n<3;n++)each(side=>{
+    oval(gill,n===2?tip:plume,side*(.15-.021*n),u*(.364+.19*n),.012,.057,.161-.015*n,.067,-side*.781)
+   });
+   sweep(gill,tip,[[0,.124,.078,.054],[s*.058,u*.515,.121,.056],[-s*.016,u*.91,.081,.003]])
+  }
+  eye(h,s,.439,-.051,.794,.258,v===2?0x44ffeb:0x417acd,.09);
+  oval(h,0xff678a,.684*s,-.26,.682,.145,.079,.045,.021,0,.552*s);
+  for(let j=0;j<2;j++)oval(h,milk,(.682+.064*j)*s,-.238,.72-.045*j,.021);
+  oval(h,0xc96471,.089*s,-.181,.878,.023,.039,.024,.292*s);
+  if(v===0){
+   // Branching, pearl-tipped coral and a fluted shell collar.
+   const coral=obj(h,.505*s,.445,-.169);coral.scale.setScalar(.706+.121*l);
+   sweep(coral,plume,[[0,0,0,.112],[.146*s,.347,0,.09],[.106*s,.681,.057,.061]]);
+   oval(coral,tip,.106*s,.681,.057,.094);
+   for(let j=0;j<l;j++){
+    let x=s*(j%2?-.116:.348),y=.319+.157*j;
+    sweep(coral,plume,[[.093*s,y-.204,0,.066],[x,y-.109,0,.059],[x,y,.03,.052]]);
+    oval(coral,milk,x,y,.03,.08);
+    oval(b,tip,(.262+.154*j)*s,.941+.042*j,.574-j*.049,.112,.273,.089,-s*(.529+j*.246))
+   }
+   if(l===3)flower(h,s*.805,.342,.374,1.077,milk)
+  }
+  if(v===1){
+   let blades=obj(b,.777*s,.614,.313,0,.091*s,-s*.298);blades.scale.x=s;
+   for(let j=0;j<l;j++){
+    const fin=obj(blades,.059*j,.024*j,-.075*j,0,0,-.427*j);
+    let a=.7+.14*l-.099*j;fin.scale.setScalar(a);
+    face(fin,j%2?tip:plume,[[0,0],[.172,-.087],[.547,.229],[.72,.824],[.557,.611],[.188,.308]]);
+    sweep(fin,bone,[[.064,-.014,.073,.031],[.454,.226,.061,.054],[.7,.801,.036,.002]])
+   }
+   if(l>=2)gem(h,tip,.264*s,.592,.558,.125,.44,.139,-s*.572);
+   if(l===3)gem(h,plume,.463*s,.591,.425,.124,.381,.153,-s*.916)
+  }
+  if(v===2){
+   let tentacle=obj(b,.451*s,.768,-.323);tentacle.scale.x=s;
+   for(let j=0;j<l;j++){
+    let x=.753+.228*j,y=.035+.267*j;
+    sweep(tentacle,j%2?petal:plume,[[0,0,0,.113],[.532,-.383+j*.116,0,.091],[x,-.249+j*.222,.016,.064],[x,y,.035,.032]]);
+    oval(tentacle,tip,x,y,.035,.132-j*.017);
+    oval(tentacle,bone,x-.031,y+.044,.128-j*.017,.032)
+   }
+  }
+ });
+ smile(h,-.315,.873,.704,0);
+ tor(b,plume,0,.956,0,.531,.077,1.506);
+ oval(b,milk,0,.92,.628,.157);oval(b,tip,0,.933,.688,.119);
+ if(v===0)star(h,tip,0,.449,.743,.171);
+ if(v===1)gem(h,plume,0,.439,.716,.148,.242,.103);
+ if(v===2){
+  let antenna=obj(h,0,.628,-.091);antenna.scale.setScalar(.627+.154*l);
+  sweep(antenna,plume,[[0,0,0,.114],[.092,.487,.057,.085],[.047,.72,.454,.057],[-.134,.59,.728,.041]]);
+  oval(antenna,tip,-.134,.531,.73,.198,.223,.196);
+  tor(antenna,gold,-.134,.652,.738,.147,.033,1.58);
+  oval(antenna,bone,-.204,.601,.892,.057)
+ }
+}
+
+function fawn(b,h,v,l){
+ const milk=0xfff4cd,berry=0xff75a4,wood=0x985327;
+ const fur=l>1?[0x5cd8a9,0x308974,0x7ad5e7][v]:0x44d8a1;
+ const hue=l>1?[berry,0xfc9952,0xffcf42][v]:0x91ed5c;
+ oval(h,fur,0,.013,0,.928,.844,.829);
+ oval(h,milk,0,-.254,.118,.928,.526,.708);
+ oval(h,milk,0,-.373,.602,.432,.276,.324);
+ each(s=>{
+  let ear=obj(h,.691*s,.384,-.029,-.127,.119*s,-s*.968);
+  oval(ear,fur,0,.284,0,.209,.413,.159);
+  oval(ear,milk,0,.309,.089,.137,.297,.104);
+  oval(ear,0xff9e84,0,.288,.145,.076,.232,.055);
+  // Buds turn into flowering branches, plated thorns or star-tipped antlers.
+  let horn=obj(h,s*.406,.591,-.139,.015,.098*s,-.253*s);horn.scale.x=s;
+  const bark=v===2?gold:v===1?0x633333:wood;
+  const tall=.524+.102*l;
+  const width=v===1?.105+.025*l:.098;
+  sweep(horn,bark,[[0,0,0,width+.014],[.061,tall*.48,0,width],[.024,tall*.849,.047,width*.72],[.052,tall,.092,.029]]);
+  oval(horn,bark,.05,tall,.091,.044);
+  sweep(horn,bark,[[.048,.208,0,width*.76],[.231,.297,0,width*.597],[.233,.43,.013,.022]]);
+  if(l===0){
+   oval(horn,hue,-.064,.501,.108,.095,.208,.078,.986);
+   oval(horn,0x3da546,.102,.519,.091,.071,.156,.069,-.57)
+  }
+  for(let j=0;j<l;j++){
+   const x=.243+.191*j,y=.391+.168*j;
+   sweep(horn,bark,[[.059,.141+j*.093,0,width*.639],[x,.274+j*.156,.026,width*.456],[x,y,.029,.018]]);
+   if(v===0){
+    flower(horn,x,y,.091,1.022,j%2?milk:berry);
+    oval(horn,0x56cc60,x+.111,y-.114,.039,.057,.143,.062,-1.173)
+   }
+   if(v===1){
+    cone(horn,hue,x+.049,y+.044,.027,.109,.352,-.481);
+    cone(horn,gold,-.109,.281+j*.174,.021,.078,.312,1.232)
+   }
+   if(v===2){
+    star(horn,j%2?milk:gold,x,y,.074,.158);
+    gem(horn,0x7c6dff,x,.172*j+.203,.139,.072,.139,.041)
+   }
+  }
+  if(v===0){
+   flower(horn,.024,tall,.142,1.139,milk);
+   for(let j=0;j<l;j++){
+    const r=obj(b,.463*s,.939,-.366,-.146,.133*s,-s*(.825+.431*j));
+    oval(r,0x238b6e,0,.66,0,.228,.829,.115);
+    oval(r,j%2?milk:berry,0,1.086,.065,.205,.462,.103);
+    flower(r,0,1.438,.17,.693,milk)
+   }
+  }
+  if(v===1){
+   cone(horn,gold,.041,tall,.085,.123,.351);
+   const pad=obj(b,.813*s,.964,.12);pad.scale.setScalar(.615+.198*l);
+   oval(pad,0x452f41,0,0,0,.324,.349,.341);
+   for(let j=0;j<l;j++)cone(pad,j%2?milk:hue,s*(.078+.129*j),.306-.168*j,.092,.117,.556,-s*(.301+.504*j));
+   if(l===3){gem(pad,gold,0,0,.331,.116,.167,.074);tor(pad,gold,0,-.117,0,.313,.043,1.578)}
+  }
+  if(v===2){
+   const w=obj(b,s*.459,.998,-.414,0,.181*s,-.106*s);w.name='wing';w.scale.x=s;
+   for(let j=0;j<=l;j++){
+    const f=obj(w,.083,.048,0,0,0,-.619-.291*j);
+    const r=.521+.153*l-.075*j;
+    oval(f,j%2?0x786ad8:0x4662ae,0,r,-.069*j,.205,r,.114);
+    oval(f,milk,0,r*.777,.081-.069*j,.107,r*.698,.063);
+    star(f,gold,0,r*1.581,.099-.069*j,.087)
+   }
+  }
+  eye(h,s,.407,-.061,.755,.231,0x3dbc8d,.186);
+  oval(h,0xff8f83,s*.592,-.266,.67,.118,.062,.049,0,0,s*.464);
+  for(let j=0;j<3;j++)oval(h,milk,s*(.561+.092*j),.37-.083*j,.598-.071*j,.043,.061,.041,-s*.388)
+ });
+ oval(h,0x452036,0,-.279,.903,.112,.076,.053);
+ smile(h,-.444,.912,.504,0);
+ gem(h,v===1?hue:milk,0,.416,.738,.115,.184,.063);
+ tor(b,0x17675c,0,.976,0,.523,.097,1.556);
+ if(v===0)flower(b,0,.873,.684,1.16,berry);
+ else {oval(b,gold,0,.867,.712,.137);oval(b,dark,0,.823,.832,.028)}
+ if(v===2){
+  let moon=obj(h,0,1.115,.083,-.28,.09,.271);moon.scale.setScalar(.616+.162*l);
+  sweep(moon,gold,[[-.117,.338,.022,.002],[-.33,.103,0,.067],[-.297,-.177,0,.109],[-.041,-.309,0,.083],[.247,-.218,0,.036],[.345,-.052,0,.001]]);
+  star(moon,milk,.047,.047,.059,.169)
+ }
+}
+
 function king(p,id){
  let k=id-19,small=k>=4,frost=0xa4f5ff,shade=0x28264f,c=[0xffad1e,0x42bce8,0xf14632,0x532876,0xe6a318,0x78bef7,0xe57436,0x59428b][k];
  oval(p,c,0,.97,0,.97,.953,.824);
