@@ -37,7 +37,7 @@ class Run{
  this.bridge=bridge;this.skillSystem=!!bridge.skillSystem;this.who=who;this.diff=diff;this.wave=1;this.endless=false;this.mod=-1;this.cleared=0;this.foes=[0,1,2,3];this.round=0;this.rush=false;this.order=[];this.finds=0;this.level=1;this.xp=0;this.gold=8;this.kills=0;this.sec=0;this.points=0;
  let b=beasts[who];this.p={x:W/2,y:H/2,hp:b[7],base:b[7],shield:0,speed:b[8],r:19,dx:1,dy:0,walk:false,ifr:0,dash:0,dcd:0,scd:0,fury:0,rage:0,hit:0};
  this.p.atk=0;this.p.rate=0;this.p.arm=0;this.p.mag=0;this.p.haste=1;this.mutations={};
- this.org=[{id:b[9],star:1,cd:0}];this.gen=[];this.grafts=[];this.route=-1;this.phase=0;this.pet=-1;this.petLv=0;this.extra=0;this.trial=false;this.quest=-1;this.queue=[];this.pays=0;this.bag=[];this.discovery=[];this.uid=0;this.view='new';this.prismCredits=0;
+ this.org=[{id:b[9],star:1,cd:0}];this.gen=[];this.grafts=[];this.route=-1;this.phase=0;this.pet=-1;this.petLv=0;this.extra=0;this.trial=false;this.quest=-1;this.queue=[];this.pays=0;this.bag=[];this.discovery=[];this.uid=0;this.view='new';this.prismCredits=0;this.shopTab=0;
  if(this.skillSystem){Skills.init(this);Weapons.init(this)}
  this.clear()
  }
