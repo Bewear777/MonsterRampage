@@ -189,7 +189,7 @@ def check_sustained(p):
       return {hits:g.hits,damage:hp-g.p.hp,submitted,started,voices:mix.serial,maxLive,peak,tail}
     }""")
     cues = report['started']
-    assert report['hits'] == 3614 and report['damage'] == 3, report
+    assert report['hits'] == 3614 and report['damage'] == 6, report
     assert cues[:3] == ['melee', 'crit', 'hurt'], report
     assert cues.count('crit') == 14 and cues.count('hurt') == 3, report
     assert 21 <= report['voices'] == len(cues) <= 65 < report['submitted'], report
@@ -210,7 +210,7 @@ def check_contacts(p):
         g.t+=.3;g.p.rage=k===9||k===10?1:0;
         const target=g.spawn(k===10?10:6,false,g.p.x+100,g.p.y);
         if(k<11)g.hit(target,1,k===9||k===10?2:k);
-        else{g.p.ifr=0;g.p.shield=k===11?50:0;g.hurt(5,target)}
+        else{g.diff=k===11?0:1;g.p.ifr=0;g.p.shield=k===11?50:0;g.hurt(5,target)}
       }
       bridge.sound=original;
       return {calls,cache:effectMixer.samples.size}

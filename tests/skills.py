@@ -24,7 +24,7 @@ with sync_playwright() as pw:
     p=b.new_page(viewport={'width':390,'height':844},has_touch=True,is_mobile=True,device_scale_factor=1,ignore_https_errors=url.startswith('https'))
     p.set_default_timeout(9500)
     errs=[];p.on('pageerror',lambda e:(errs.append(str(e)),print(e,flush=True)))
-    p.goto(url);assert '3.1' in p.title(),p.title()
+    p.goto(url);assert '3.2' in p.title(),p.title()
     tap('diff:1');tap('start');p.wait_for_function("game?.view==='play'")
     assert p.locator('.skillHudSlot').count()==4
     draft('game.level=5;game.route=1;game.phase=1;game.org=[0,1,2,3].map(i=>Skills.create(game.who*10+i,1));game.wave=4')

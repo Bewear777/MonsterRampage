@@ -25,7 +25,7 @@ with sync_playwright() as pw:
         if out:
             p.screenshot(path=str(Path(out)/('weapons-'+key+'.png')))
     p.goto(url)
-    assert '3.1' in p.title(),p.title()
+    assert '3.2' in p.title(),p.title()
     # All renderer measurements use manual frames, including on slow software
     # GL. Stop the loop synchronously after the real touch click handler.
     stop_loop="""document.addEventListener('click',()=>cancelAnimationFrame(anim))"""

@@ -4,15 +4,30 @@ const art=(id,v=-1)=>id>=27?newArt['m'+id+(v>=0?'_'+v:'')]:originalArt(id,v);
 const sprite=(id,v=-1)=>{let k=id+'/'+v;if(!sprites[k]){let img=new Image;img.src=art(id,v);sprites[k]=img}return sprites[k]};
 // Pre-scale ordinary enemy sprites for dense mobile crowds, with both facings.
 const swarmSprites={};
-function crowdSprite(id,flip){
- const key=id+Number(flip)*100,source=sprite(id);
+// Keep the shadow and short status tints in the small sprite cache too.
+// In a crowd one image replaces up to four extra per-monster vector passes.
+// 9 ordinary types × 2 facings × 4 states × 2 blink phases, lazily allocated.
+function crowdSprite(id,flip,a){
+ const status=a.freeze>0?1:a.burn>0?2:a.slow>0?3:0,blink=a.blink>0;
+ const key=id+100*(+flip+status*2+8*blink);
+ if(swarmSprites[key])return swarmSprites[key];
+ const source=sprite(id);
  if(!source.naturalWidth)return null;
- if(!swarmSprites[key]){
-  const c=document.createElement('canvas');c.width=c.height=72;
-  const x=c.getContext('2d');if(flip){x.translate(72,0);x.scale(-1,1)}
-  x.drawImage(source,0,0,72,72);swarmSprites[key]=c
- }
- return swarmSprites[key]
+ const c=document.createElement('canvas');c.width=72;c.height=94;
+ const x=c.getContext('2d'),r=72/2.53,y=72*.937,foot=y+3-(id===5?.35*r:0);
+ x.beginPath();x.ellipse(36,foot,r,.42*r,0,0,tau);x.fillStyle='#19271860';x.fill();
+ if(flip){x.translate(72,0);x.scale(-1,1)}
+ x.drawImage(source,0,0,72,72);
+ const tint=(cy,radius,color,edge)=>{
+  x.beginPath();x.arc(36,cy,radius,0,tau);
+  if(color){x.fillStyle=color;x.fill()}
+  if(edge){x.lineWidth=2.5;x.strokeStyle=edge;x.stroke()}
+ };
+ if(blink)tint(y-r*.68,r*.66,'#fffada55');
+ if(status===1)tint(y-r*.82,r,'#a4edff40','#d7ffff');
+ if(status===2)tint(y-r*1.6,6,'#ffb32a');
+ if(status===3)tint(foot-3,r,null,'#c6ffff');
+ return swarmSprites[key]=c
 }
 const organArt=i=>'art/o'+i+'.webp';
 const fields=['art/field.webp','art/ice.webp','art/maple.webp','art/astral.webp'].map(url=>{let m=new Image();m.src=url;return m});
@@ -22,12 +37,22 @@ const T=window.THREE,sy=.72,cy=Math.sqrt(1-sy*sy);
 let w=0,h=0,zoom=1,dpr=1,left=0,up=0,gl,scene,cam,unit,glassUnit,geos=[],pools={},counts={},self=null,signature='',failed=false,fieldMap=null,resized=false;
 let cachedBiome=-1,baseZoom=1,focusRun=null,focusWave=null,focusT=0,cx=0,cyTop=0;
 let safeL=0,safeR=0,safeT=0,safeB=0;
-let slow=0,light=false;
+let slow=0,light=false,heavyFrames=0,recoveryFrames=0,busy=false;
 // Evaluate consecutive *presented* frames, outside simulation substeps.
 // Ignore tab changes and occasional stalls. The fallback lasts until reload,
 // so a busy wave cannot cause repeated swaps between two renderers.
 function frameBudget(ms){
- if(!gl||failed||document.hidden||ms<=0)return;
+ if(document.hidden||ms<=0)return;
+ // Decouple effects from renderer selection. Brief spikes do not trigger
+ // a change, and only sustained recovery lifts the temporary budget.
+ if(busy){
+  recoveryFrames=ms<=34?recoveryFrames+1:0;
+  if(recoveryFrames>=48){busy=false;heavyFrames=0}
+ }else{
+  heavyFrames=clamp(heavyFrames+(ms>=44?1:-2),0,14);
+  if(heavyFrames===14){busy=true;recoveryFrames=0}
+ }
+ if(!gl||failed)return;
  slow=clamp(slow+(ms>210?6:ms>55?1:-2),0,18);
  if(slow<18)return;
  slow=0;
@@ -37,6 +62,7 @@ function frameBudget(ms){
  gl.dispose();canvas.width=canvas.height=1;gl=null;
  scene=null;self=null;pools={};geos=[];unit=null;cam=null
 }
+let quality=1,reduced=false;
 const prefersQuiet=matchMedia('(prefers-reduced-motion: reduce)');
 function compile(g){
  let attrs={position:[],normal:[],color:[],trans:[]},idx=[],shift=0,pt=new T.Vector3,iv=new T.Matrix3;
@@ -152,14 +178,14 @@ function label(c,s,x,y,color,size){c.font='900 '+size+'px system-ui,"Noto Sans C
 function setCamera(g){
  if(!w||w!==gameScreen.width||h!==gameScreen.height)change();
  const p=g.p,b=g.boss,distBoss=b?dist(b,p):0;
- const snap=focusRun!==g||focusWave!==g.wave||focusT>g.t||prefersQuiet.matches;
+ const snap=focusRun!==g||focusWave!==g.wave||focusT>g.t||reduced;
  const dt=clamp(g.t-focusT,0,.18),ease=snap?1:1-Math.exp(-dt*10.4);
  focusRun=g;focusWave=g.wave;focusT=g.t;
  // Give bosses a little extra space. Bound the pull so a dash cannot
  // carry the hero under the top HUD or touch controls at a corner.
  const targetZoom=max(w/(W-80),h/(H-80),baseZoom*(1-.12*clamp((distBoss-180)/310,0,1)));
  zoom+=(targetZoom-zoom)*(snap?1:1-Math.exp(-dt*4));
- const vx=w/zoom,vy=h/zoom,sh=prefersQuiet.matches?0:
+ const vx=w/zoom,vy=h/zoom,sh=reduced?0:
   min(6,g.shake)*[0,.26,.50][profile.shake]/zoom;
  const ahead=p.walk?min(54,vy*.088):0;
  let dx=b?clamp((b.x-p.x)*.39,-vx*.17,vx*.17):p.dx*ahead;
@@ -190,28 +216,27 @@ function drawEntity(g,a,id,r,role=0){
  // A crowded compatibility-mode wave keeps every actual monster visible,
  // but avoids per-mob transform stacks, multiple shadows and redundant glows.
  if(g.en.length>=45&&role===0&&!a.boss&&!a.elite&&(!gl||failed)){
-  const pic=crowdSprite(id,g.p.x<a.x-.1),s=r*2.53,y=a.y+((id===5)?r*.35:0)-abs(sin(g.t*8.46+a.uid))*2;
-  ctx.beginPath();ctx.ellipse(a.x,a.y+2,r,.42*r,0,0,tau);ctx.fillStyle='#19271860';ctx.fill();
-  if(pic)ctx.drawImage(pic,a.x-s/2,y-s*.937,s,s);
-  if(a.blink>0)circle(fx,a.x,y-r*.68,r*.66,'#fffada55');
-  if(a.freeze>0)circle(fx,a.x,y-r*.82,r,'#a4edff40','#d7ffff',2);
-  else if(a.burn>0)circle(fx,a.x,y-r*1.6,4,'#ffb32a');
-  else if(a.slow>0)circle(ctx,a.x,a.y,r,null,'#c6ffff',1.5);
+  const pic=crowdSprite(id,g.p.x<a.x-.1,a),s=r*2.53,y=a.y+((id===5)?r*.35:0)-abs(sin(g.t*8.46+a.uid))*2;
+  if(pic)ctx.drawImage(pic,a.x-s/2,y-s*.937,s,s*94/72);
   if(a.hp<a.max&&a.blink>0)bar(fx,a.x,a.y-r*2.16,r*1.5,a.hp/a.max,'#ff7165');
   return
  }
- const held=g.t<a.poseUntil&&!prefersQuiet.matches;
+ const held=g.t<a.poseUntil&&!reduced;
  let hero=role===1,ally=role===2,t=held?a.struckAt:g.t,p=g.p,j=hero?(p.walk?sin(t*16):sin(t*4.1)*.44):sin(t*8.46+(a.uid||a.a)),bob=hero?(p.walk?abs(j)*4:j*1.48):ally?4+j*2.7:abs(j)*2;
- const attack=hero&&g.holdUntil>t&&p.dash<=0&&!prefersQuiet.matches?1:
-  hero&&g.swing>0?sin(g.swing/.24*pi):0;
- const flinch=hero?sin(p.hit/.26*pi):held?1:a.blink>0?sin(a.blink/.106*pi):0;
- // Move just the mesh, never shift combat positions or the joystick.
- const recoil=!prefersQuiet.matches&&a.blink>0&&a.stagger?a.stagger*flinch:0;
+ // Fast contact, then a small opposite follow-through. Only move
+ // the visual rig; even a heavy hit never steals player input.
+ const phase=hero?clamp(1-g.swing/.24,0,1):0;
+ const attack=!hero||g.swing<=0?0:held||g.holdUntil>t&&p.dash<=0&&!reduced?1:
+  phase<.34?sin(phase/.34*pi/2):cos((phase-.34)/.66*pi*.61)*(1-(phase-.34)*.65);
+ const flinch=(hero?sin(p.hit/.26*pi):held?1:a.blink>0?sin(a.blink/.106*pi):0)*(reduced?.33:1);
+ const recoil=!reduced&&a.blink>0&&a.stagger?a.stagger*flinch:0;
  const rx=recoil?cos(a.strikeDir)*recoil:0,ry=recoil?sin(a.strikeDir)*recoil:0;
- const kick=attack*([0,5,6,10].includes(g.weaponKind)?1:-.68);
- const lunge=kick?cos(g.strike)*kick:0;
- const leap=hero?sin(g.cast/.56*pi)*9+(g.emerge>0?sin(g.emerge/1.28*pi)*11:0):0;
- bob+=leap+attack*3+flinch*3;
+ const kick=attack*([0,5,6,10].includes(g.weaponKind)?1.24:-.85)*(reduced?.28:1);
+ const push=hero&&!reduced&&p.hit>0?flinch*1.06:0;
+ const lunge=(kick?cos(g.strike)*kick:0)+(push?cos(g.incoming)*push:0);
+ const leap=hero&&!reduced?sin(g.cast/.56*pi)*10+(g.emerge>0?sin(g.emerge/1.28*pi)*11:0):0;
+ const brace=!hero&&!ally&&!reduced?max(a.wind>0?1-a.wind/.92:0,a.prep>0?1-a.prep:0,a.boss?clamp(1-a.act/.86,0,1):0):0;
+ bob+=leap+attack*(reduced?1:4)+flinch*3-(kick?sin(g.strike)*kick*5:0)-(push?sin(g.incoming)*push*6:0);
  sh(ctx,a.x,a.y,r*.92);
  // Paradise clones are real attacking allies, not just a burst effect.
  if(a.paradise){
@@ -219,7 +244,7 @@ function drawEntity(g,a,id,r,role=0){
   circle(fx,a.x,a.y-r*.48,r*.98,null,'#8effecaa',1.8);
   label(fx,'灵兽 '+Math.ceil(a.t)+'s',a.x,a.y-r*2.15-bob,'#a4fff2',15)
  }
- if(a.elite){circle(ctx,a.x,a.y,r,'#ffd74934','#ffbd2c',3);label(fx,['盾','疾','裂','噬'][a.mark],a.x,a.y-r*2.27,'#ffe664',14)}
+ if(a.elite){circle(ctx,a.x,a.y,r,'#ffd74934','#ffbd2c',3);if(!(a.wind>0||a.stun>0))label(fx,['盾','疾','裂','噬'][a.mark],a.x,a.y-r*2.27,'#ffe664',14)}
  if(hero){
  let color=p.rage>0?'#ffbf2f':'#dcff9f';circle(ctx,p.x,p.y,r*.922,'#64ff9439',color,2.1);
  if(p.rage>0){for(let i=0;i<8;i++){let b=offset(p,t*3+i*pi/4,r*1.1);circle(ctx,b.x,b.y,6,'#ffd633aa','#fff480')}}
@@ -227,15 +252,15 @@ function drawEntity(g,a,id,r,role=0){
  if(p.hit>0){fx.globalAlpha=p.hit*2;circle(fx,p.x,p.y-r*.7,r*1.15,'#ff453d54','#ffcbc0',5);fx.globalAlpha=1}
  fx.fillStyle='#fff5a2';fx.strokeStyle='#644215';fx.lineWidth=2;fx.beginPath();let y=p.y-r*2.66+sin(t*4)*2;fx.moveTo(p.x,y);fx.lineTo(p.x-8,y-10);fx.lineTo(p.x+8,y-10);fx.closePath();fx.fill();fx.stroke();
  }else if(!ally&&!a.boss&&(a.hp<a.max||a.elite))bar(fx,a.x,a.y-r*2.16,r*1.5,a.hp/a.max,a.elite?'#ffc547':'#ff7165');
- if(a.blink>0){fx.globalAlpha=a.blink*(prefersQuiet.matches?1.8:3.7);circle(fx,a.x,a.y-r*.68,r*.84,'#fffada');fx.globalAlpha=1}
+ if(a.blink>0){fx.globalAlpha=a.blink*(reduced?1.8:3.7);circle(fx,a.x,a.y-r*.68,r*.84,'#fffada');fx.globalAlpha=1}
  if(a.burn>0)for(let j=0;j<3;j++)circle(fx,a.x-10+10*j,a.y-r*(1.4+(t*3+j*.246)%1),3+2*sin(t*16+j),'#ffb32a','#ff6f1a',1.8);
  if(a.freeze>0)circle(fx,a.x,a.y-r*.82,r*1.12,'#a4edff68','#d7ffff',3);
  if(a.slow>0)circle(ctx,a.x,a.y,r,'#5debff66','#c6ffff',2.1);
  if(a.boss&&a.guard>0)circle(fx,a.x,a.y-r*.89,r*1.22,'#ffb11a24','#ffe080',3.3);
  if(!gl||failed){
  let v=hero?g.route:-1,img=sprite(id,v),s=r*(hero?2.74:2.53),f=hero?p.dx:p.x-a.x;
- if(img.naturalWidth){ctx.save();ctx.translate(a.x+lunge*6+rx,a.y+ry-bob+(!hero&&a.id===5?r*.35:0));ctx.rotate(j*.044+flinch*.12+lunge*.12);ctx.scale(f<-.1?-1:1,1-flinch*.09);if(hero)Models.harness(ctx,g,r);ctx.drawImage(img,-s/2,-s*(a.boss?.838:.937),s,s);ctx.restore()}
- if(hero)Models.overlay(fx,g,r,bob,j,flinch,lunge);
+ if(img.naturalWidth){ctx.save();ctx.translate(a.x+lunge*6+rx,a.y+ry-bob+(!hero&&a.id===5?r*.35:0));ctx.rotate(j*.044+flinch*.12+lunge*.12);ctx.scale((f<-.1?-1:1)*(1+brace*.11),1-flinch*.09-brace*.14);if(hero)Models.harness(ctx,g,r);ctx.drawImage(img,-s/2,-s*(a.boss?.838:.937),s,s);ctx.restore()}
+ if(hero)Models.overlay(fx,g,r,bob,j,flinch,lunge,quality);
  return
  }
  let mesh;
@@ -245,7 +270,8 @@ function drawEntity(g,a,id,r,role=0){
  if(self){scene.remove(self);self.traverse(o=>o.geometry?.dispose())}
  self=rig(Models.build(id,g.route,g.phase,g.org,false,g));signature=sig;scene.add(self)}
  mesh=self;for(let b of mesh.children){let b0=b.userData;if(b.name==='wing')b.rotation.y=b0.y+b0.s*sin(t*7.7)*.38;
- if(b0.slot>=0){
+ if(b0.weapon&&typeof WeaponFX!=='undefined')WeaponFX.pose(b,b0,g,quality);
+ else if(b0.slot>=0){
   let age=t-(g.pulses[b0.slot]??-1),kick=age<.24?sin(pi*age/.24):0;
   const id=b0.weapon?g.weapons[b0.slot-4].id:g.org[b0.slot].id;
   const close=b0.weapon?id===1||id===4:id===5||id===6||id===10;
@@ -255,7 +281,10 @@ function drawEntity(g,a,id,r,role=0){
   b.position.y=b0.base.y+kick*.12
  }
  if(b.name==='leg')b.rotation.x=b0.x+j*b0.s*.586;
- if(b.name==='arm')b.rotation.x=b0.x-j*b0.s*.56-attack*1.04;
+ if(b.name==='arm'){
+  b.rotation.x=b0.x-j*b0.s*.56-attack*(reduced?.33:1.08)+flinch*.49;
+  b.rotation.z=b0.z+b0.s*(flinch*.48-attack*.14)
+ }
  if(b.name==='tail')b.rotation.y=b0.y+sin(t*6)*.24}
  }else{
  let pool=pools[id]??=[];let index=counts[id]||0;counts[id]=index+1;
@@ -264,12 +293,21 @@ function drawEntity(g,a,id,r,role=0){
  let flip=hero?p.dx:p.x-a.x,look=hero?clamp(flip*.36,-.28,.28):clamp(flip*.01,-1.13,1.13);
  let scale=r*(hero?.834:ally?.752:.95);
  mesh.position.set(a.x+lunge*6+rx,bob,(a.y+ry)/sy);
- mesh.scale.set(scale*(1+flinch*.077),scale*(1+.04*j-flinch*.12+attack*.05),scale);
+ mesh.scale.set(scale*(1+flinch*.09+brace*.1),scale*(1+.04*j-flinch*.14+attack*.05-brace*.14),scale);
  mesh.rotation.set((hero?(p.dash>0?-.28:-.48):-.17)+kick*.13-flinch*.13,look,(hero&&p.walk?-.09*p.dx:-j*.056)-lunge*.13+flinch*.13,'YXZ')
 }
 function shot(q,c){
+ if(q.armId!=null&&typeof WeaponFX!=='undefined'&&WeaponFX.shot(c,q,quality))return;
+ if(q.heroFX&&typeof HeroFX!=='undefined'&&HeroFX.shot(c,q,quality))return;
+ if(q.fusionShot&&typeof FusionFX!=='undefined')return FusionFX.shot(c,q,quality);
  let x=q.x,y=q.y,b=q.bad,r=q.r,k=b?'#ff394b':q.skillTint||inkFx[q.k]||'#fff';
  c.save();c.translate(x,y);c.rotate(q.theta);
+ if(q.volley){
+  c.beginPath();c.moveTo(12,0);c.lineTo(-7,-9);c.lineTo(-15,0);c.lineTo(-7,9);c.closePath();
+  c.fillStyle='#ff333c';c.fill();c.strokeStyle='#711633';c.lineWidth=3;c.stroke();
+  c.beginPath();c.moveTo(-7,-4);c.lineTo(4,0);c.lineTo(-7,4);
+  c.strokeStyle='#fff7bc';c.lineWidth=2.7;c.stroke();c.restore();return
+ }
  if(!b&&(q.leaf||q.sting||q.blade)){
   c.fillStyle=q.sting?'#ffad1f':q.blade?'#4bd4f6':q.moon?'#dbaaff':'#95ed50';
   c.strokeStyle='#ffffcf';c.lineWidth=1.7;c.beginPath();
@@ -371,7 +409,7 @@ function characterFx(g){
 // Small screen-space accents stay centred on the contact point. One path
 // batches all the shards for a hit. Enemy bullets and warnings stay visible.
 function contactFx(g){
- const quiet=prefersQuiet.matches;
+ const quiet=quality===0;
  for(const hit of g.impacts){
   if(!visible(hit,82))continue;
   const age=g.t-hit.at,life=clamp(age/hit.life,0,1);
@@ -389,6 +427,17 @@ function contactFx(g){
    fx.quadraticCurveTo(11,-4,-19,-23);fx.fillStyle=hit.color;fx.fill();
    fx.beginPath();fx.moveTo(-19,-23);fx.quadraticCurveTo(15,-6,15,28);
    fx.strokeStyle='#fffce4';fx.lineWidth=2;fx.stroke()
+  }
+  if(!quiet&&hit.hero){
+   // A coloured crescent sits on the side the blow came from.
+   fx.globalAlpha=.88*(1-progress);
+   fx.beginPath();fx.arc(0,0,34+ease*16,pi-.95,pi+.95);
+   fx.lineWidth=9*(1-progress)+1;fx.strokeStyle=hit.block?'#28c6e8':'#e53b28';fx.stroke();
+   fx.lineWidth=2;fx.strokeStyle='#fff5cd';fx.stroke()
+  }else if(!quiet&&hit.crit&&age<.16){
+   fx.save();fx.scale(1,.54);fx.globalAlpha=1-progress;
+   fx.beginPath();fx.moveTo(-35-ease*26,0);fx.lineTo(-5,-4);fx.lineTo(38+ease*24,0);fx.lineTo(-5,4);fx.closePath();
+   fx.fillStyle='#fff3a4';fx.fill();fx.strokeStyle='#f48221';fx.lineWidth=1.4;fx.stroke();fx.restore()
   }
   if(hit.big){
    fx.globalAlpha=opacity*(1-ease)*.88;
@@ -457,6 +506,9 @@ function meadowFx(g){
  }
 }
 function render(g){
+ reduced=prefersQuiet.matches||profile.calmFx;
+ const dense=g.en.length>=45||g.shots.length>=100||g.fx.length>=65;
+ quality=reduced||busy&&dense?0:min(profile.quality,light||g.en.length>=70||g.shots.length>=155?1:2);
  let p=g.p,t=g.t;setCamera(g);biome(g.bossId);
  landscape(g);
  g.terrain.draw(ctx,g,left,up,w/zoom,h/zoom,zoom);
@@ -465,7 +517,7 @@ function render(g){
  let f=ctx.createRadialGradient(p.x,p.y,u*.16,p.x,p.y,u*.86);
  f.addColorStop(0,tint+'00');f.addColorStop(1,tint+'36');ctx.fillStyle=f;ctx.fillRect(left,up,w/zoom,h/zoom)
  }
- if(g.bossId>0)for(let i=0;i<108;i++){
+ if(quality&&g.bossId>0)for(let i=0;i<(quality===1?48:108);i++){
  let u=g.bossId===1?(t*28+i*110.2)%H:g.bossId===2?(t*45+i*110.2)%H:(i*49.3)%H;
  let x=(65+527*i+22*sin(i+t*1.3)+(g.bossId===2?21*t:0))%W,n=1+.65*sin(i*3+t*2);
  if(g.bossId===2){ctx.save();ctx.translate(x,u);ctx.rotate(i+t*1.8);ctx.fillStyle='#c5372298';ctx.fillRect(-4,-2,8*n,4);ctx.restore()}
@@ -502,7 +554,9 @@ function render(g){
  pos=offset({x:dx,y:dy},angle(p,c),29);circle(fx,pos.x,pos.y,7,'#fff58d','#b25714',2)}}
  if(g.overdrive>0){for(let j=0;j<6;j++){let f=offset(p,t*5+j*1.047,44);circle(fx,f.x,f.y-24,4,'#fffbc3','#ffb416')}}
  if(g.sink?.t>0){let z=g.sink;circle(ctx,z.x,z.y,154,'#3512567a','#a469ff',3);for(let j=0;j<24;j++){let b=offset(z,t*2+j*tau/12,32+((4*z.t+j*.211)%1)*230);circle(ctx,b.x,b.y,7,'#db9bff87','#fff3',2)}}
+ if(typeof HeroFX!=='undefined')HeroFX.ground(ctx,g,quality);
  for(let z of g.circles){
+ if(z.heroFX)continue;
  let c=inkFx[z.k],r=z.r;circle(ctx,z.x,z.y,r,c+'37',c+'a9',2.6);
  for(let j=0;j<7;j++){let b=offset(z,z.k===14?t*3+j*.9:-t*1.5+j*.9,r*.73);circle(ctx,b.x,b.y,4+2*sin(t*5+j),c+'88')}
  if(z.k===12)circle(ctx,z.x,z.y,14,'#5c3154','#ffa530',4)
@@ -514,36 +568,74 @@ function render(g){
  ctx.setLineDash([14,7]);ctx.strokeStyle='#a40e09';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(z.len,0);ctx.stroke();ctx.restore();continue
  }
  if(z.inner){let r=(z.inner+z.r)/2;circle(ctx,z.x,z.y,r,null,'#f1113a65',z.r-z.inner);circle(ctx,z.x,z.y,z.r,null,'#ff3326',4);circle(ctx,z.x,z.y,z.r-a*(z.r-z.inner),null,'#fff7bc',3);circle(ctx,z.x,z.y,z.inner,'#39b99f52','#a8ffac',4);
- label(fx,'安全区',z.x,z.y+54,'#93ffb6',18);continue}
- circle(ctx,z.x,z.y,z.r,'#fe362d46','#e33123',4);circle(ctx,z.x,z.y,z.r*a,'#fb504756','#ffc7a6',2);label(fx,'!',z.x,z.y,'#ffdc86',26)
+ continue}
+ circle(ctx,z.x,z.y,z.r,'#fe362d46','#e33123',4);circle(ctx,z.x,z.y,z.r*a,'#fb504756','#ffc7a6',2)
  }
  for(let q of g.drops){if(!visible(q,14))continue;let r=q.amt>1?9:5;ctx.save();ctx.translate(q.x,q.y+sin(t*5+q.x)*2.2);ctx.rotate(pi/4);ctx.fillStyle='#168667';ctx.fillRect(-r-1,-r-1,2*r+2,2*r+2);ctx.fillStyle=q.amt>1?'#ffe445':'#71ffcb';ctx.fillRect(-r,-r,r*2,r*2);ctx.fillStyle='#efffff';ctx.fillRect(-r+1,-r+1,r*.9,r*.9);ctx.restore()}
- let entities=g.en.map(a=>[a,a.id,a.boss?54:a.elite?26:19,0]);entities.push([p,beastId(g.who),(29+g.phase*2.28)*(g.has(34)?1.21:1)*(p.rage>0?1.19:1),1]);
+ const heroR=(29+g.phase*2.28)*(g.has(34)?1.21:1)*(p.rage>0?1.19:1);
+ let entities=g.en.map(a=>[a,a.id,a.boss?54:a.elite?26:19,0]);entities.push([p,beastId(g.who),heroR,1]);
  for(let a of g.allies)entities.push([a,a.id===23?23:beastId(a.id),a.paradise?24:a.k>=20?19+g.petLv*1.4:14,2]);entities.sort((a,b)=>a[0].y-b[0].y);
  for(let args of entities)drawEntity(g,...args);
  if(gl&&!failed)gl.render(scene,cam);
- contactFx(g);
- for(let q of g.shots)if(visible(q,56))shot(q,fx);
+ if(typeof HeroFX!=='undefined')HeroFX.draw(fx,g,quality);
+ if(typeof WeaponFX!=='undefined')WeaponFX.draw(fx,g,quality);
+ for(let q of g.shots)if(!q.bad&&visible(q,56))shot(q,fx);
  characterFx(g);
  if(!g.skillSystem&&(g.evo(10)||g.has(9)))for(let k of [3,0]){let n=k===3?g.evo(10)?1+g.phase:0:g.has(9)?3:0;for(let i=0;i<n;i++){let b=offset(p,t*3.1+i*tau/n,k===3?99:129);circle(fx,b.x,b.y,12,inkFx[k],'#fff4c1',3);circle(fx,b.x,b.y,5,'#fff')}}
  for(let e of g.fx){
+ if(e.armFX||e.fusionFX||e.heroFX)continue;
+ if(e.k==='line'&&e.c==='#f64a3b')continue; // live pounce aim is in Threats
+ if(!quality&&(e.k==='dust'||e.k==='trail'))continue;
  if(!e.to&&!visible(e,e.r+6))continue;
  let life=e.t/e.d,a=1-life,r=e.r*(1-life*life),x=e.x,y=e.y;fx.globalAlpha=min(1,life*1.82);
  if(e.k==='slash'){fx.beginPath();fx.moveTo(x,y);fx.lineTo(e.to.x,e.to.y);fx.lineWidth=e.r*2*life;fx.strokeStyle='#ea363788';fx.stroke();fx.lineWidth=9*life;fx.strokeStyle='#fff594';fx.stroke()}
  if(e.k==='wave'){circle(fx,x,y,(e.inner+e.r)/2,null,'#ff442c97',(e.r-e.inner)*life);circle(fx,x,y,e.r,null,'#fff5cb',4)}
- if(e.k==='ring'){circle(fx,x,y,r,e.c+'22',e.c,2+5*life);circle(fx,x,y,r*.95,null,'#fffad4',1.73)}
+ if(e.k==='ring'){circle(fx,x,y,r,e.c+(quality?'18':'0b'),e.c,2+5*life);circle(fx,x,y,r*.95,null,'#fffad4',1.73)}
  if(e.k==='dust'||e.k==='trail')for(let j=0;j<7;j++){let pt=offset(e,j*.898,r*(1+.28*cos(j*2.11)));circle(fx,pt.x,pt.y,life*(3+2*sin(j*4)),e.c)}
  if(e.k==='fan'){let b=angle(e,e.to);fx.save();fx.translate(x,y);fx.rotate(b);let grad=fx.createRadialGradient(0,0,1,0,0,e.r);grad.addColorStop(0,'#fffced');grad.addColorStop(.58,'#ffbb19c9');grad.addColorStop(1,'#ff451e26');fx.fillStyle=grad;fx.beginPath();fx.moveTo(0,0);fx.arc(0,0,e.r*min(1,a*3.6),-1.19,1.19);fx.fill();fx.restore();
  for(let i=-5;i<=5;i++){let b2=offset(e,b+.214*i,r*(.83+cos(i*13.97)*.15));circle(fx,b2.x,b2.y,8*life+2,'#ff8331aa','#fff4a74a',3)}}
- if(e.k==='bolt'||e.k==='line'){fx.beginPath();fx.moveTo(x,y);for(let i=1;i<=9;i++){let jitter=e.k==='line'||i===9?0:24;fx.lineTo(x+(e.to.x-x)*i/9+(rand()-.5)*jitter,y+(e.to.y-y)*i/9+(rand()-.5)*jitter)}fx.lineWidth=7;fx.strokeStyle=e.c;fx.stroke();fx.strokeStyle='white';fx.lineWidth=2;fx.stroke()}
+ if(e.k==='bolt'||e.k==='line'){fx.beginPath();fx.moveTo(x,y);for(let i=1;i<=9;i++){let jitter=e.k==='line'||i===9||!quality?0:18;fx.lineTo(x+(e.to.x-x)*i/9+sin(i*17+e.x)*jitter,y+(e.to.y-y)*i/9+cos(i*13+e.y)*jitter)}fx.lineWidth=7;fx.strokeStyle=e.c;fx.stroke();fx.strokeStyle='white';fx.lineWidth=2;fx.stroke()}
  fx.globalAlpha=1}
+ if(typeof FusionFX!=='undefined')FusionFX.draw(fx,g,quality);
+ // Preserve the face under friendly magic. The impact and danger layers
+ // below stay at full opacity. Never sample or copy a WebGL framebuffer.
+ if(g.fx.length||g.shots.length||g.circles.length){
+  const x=p.x,y=p.y-heroR*1.26;
+  const fade=fx.createRadialGradient(x,y,heroR*.28,x,y,heroR*1.07);
+  fade.addColorStop(0,'#000000cb');fade.addColorStop(1,'#00000000');
+  fx.save();fx.globalCompositeOperation='destination-out';
+  circle(fx,x,y,heroR*1.07,fade);fx.restore()
+ }
+ contactFx(g);
  let crowdLabels=0;
+ const labels=[],reactions=[];
  for(let f of g.texts){if(!visible(f,100))continue;
- if(g.en.length>=45&&typeof f.s==='number'&&!f.critical&&crowdLabels++>=24)continue;
- fx.globalAlpha=min(1,f.t*3);const punch=f.critical&&!prefersQuiet.matches?1+.23*max(0,(f.t-.54)/.17):1;
- label(fx,f.critical?'暴击 '+f.s:f.s,f.x,f.y,f.c,f.size*punch);fx.globalAlpha=1}
+ if(dense&&(f.s==='碎冰'||f.s==='爆燃')){
+  if(reactions.some(l=>f.s===l.s&&abs(f.x-l.x)<68&&abs(f.y-l.y)<47))continue;
+  reactions.push(f)
+ }
+ if(dense&&typeof f.s==='number'&&!f.critical&&crowdLabels++>=(quality?22:12))continue;
+ fx.globalAlpha=min(1,f.t*3);const punch=f.critical&&!reduced?1+.23*max(0,(f.t-.54)/.17):1;
+ const text=f.critical?'暴击 '+f.s:String(f.s),size=f.size*punch;
+ const half=size*text.length*(typeof f.s==='number'&&!f.critical?.31:.51);
+ let y=f.y;
+ if(abs(f.x-p.x)<half+heroR*.83 && y>p.y-heroR*2.06 && y<p.y+size)
+  y=p.y-heroR*2.06;
+ // Two local nudges keep clustered numbers legible without sending them
+ // to a different enemy. Related hits are combined by Run.pop.
+ for(let j=0;j<2;j++){
+  let prev=y;
+  for(const l of labels)if(abs(f.x-l.x)<half+l.half && abs(y-l.y)<.88*max(l.size,size))
+   y=min(y,l.y-l.size);
+  if(prev===y||y<f.y-56)break
+ }
+ if(labels.length<28)labels.push({x:f.x,y,half,size});
+ label(fx,text,f.x,y,f.c,size);fx.globalAlpha=1}
  if(p.rage>0){let aura=fx.createRadialGradient(p.x,p.y,110,p.x,p.y,max(w,h)/zoom*.65);aura.addColorStop(0,'#ff853000');aura.addColorStop(1,'#ff834538');fx.fillStyle=aura;fx.fillRect(left,up,w/zoom,h/zoom)}
+ // Hostile projectiles and collision guides always win the last paint pass.
+ if(typeof Threats!=='undefined')Threats.draw(fx,g,quality,zoom,visible);
+ for(let q of g.shots)if(q.bad&&q.t>0&&visible(q,36))shot(q,fx);
  if(g.boss){let b=g.boss;if(b.x<left+20||b.x>left+w/zoom-20||b.y<up||b.y>up+h/zoom){let a=angle(p,b),r=min(w/zoom,h/zoom)*.38,x=clamp(p.x+cos(a)*r,left+19,left+w/zoom-19),y=clamp(p.y+sin(a)*r,up+72,up+h/zoom-40);circle(fx,x,y,18,'#602527','#ffce46',2);label(fx,'王',x,y+5,'#fff8cd',14)}}
 }
-return {render,start,change,closeup,frameBudget,view:()=>({left,up,zoom,width:w/zoom,height:h/zoom}),mode:()=>failed?'兼容':'3D'}
+return {render,start,change,closeup,frameBudget,quality:()=>quality,view:()=>({left,up,zoom,width:w/zoom,height:h/zoom}),mode:()=>failed?'兼容':'3D'}
 })();

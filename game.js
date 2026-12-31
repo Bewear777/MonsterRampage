@@ -42,7 +42,7 @@ class Run{
  this.clear()
  }
  clear(){this.en=[];this.shots=[];this.drops=[];this.circles=[];this.allies=[];this.fx=[];this.texts=[];this.traps=[];this.clock={};this.boss=null;this.jam=-1;this.jt=0;this.dashHit=new Set();
- this.shake=0;this.kickTime=0;this.kickAngle=0;this.nextKick=0;this.impacts=[];
+ this.primedUntil=0;this.nextVolley=0;this.breaks=[];this.shake=0;this.kickTime=0;this.kickAngle=0;this.nextKick=0;this.impacts=[];
  this.lab=null;this.labUsed=false;this.labPicks=[];this.skillCasts=0;this.skillStorm=0;this.healSpent=0;this.sprouts=[];this.waterDrop=null;this.leafSteps=0;this.nextConduit=0;this.honeyGlow=0;
  this.healLabel=null;this.nextCue=Object.create(null);this.holdUntil=0;this.nextPose=0;this.nextMark=0
  }
@@ -263,7 +263,7 @@ class Run{
  let r=.35+min(.65,this.t*.048);
  d*=r;
  if(e.guard>0)d*=.16;
- else if(e.hp>e.max*.5&&e.hp-d<=e.max*.5){e.guard=2.7;e.act=min(e.act,.64);this.fxAt(e,'#ff4e3a',153,.67);this.radial(e,14,18,14,{bad:true,v:192});this.notice('首领暴怒 · 留意弹幕')}
+ else if(e.hp>e.max*.5&&e.hp-d<=e.max*.5){e.guard=2.7;e.act=min(e.act,.64);this.fxAt(e,'#ff4e3a',153,.67);this.radial(e,14,18,14,{bad:true,v:192});this.notice(this.skillSystem?'首领金甲 · 冲刺穿过首领可破甲':'首领暴怒 · 留意弹幕')}
  }
  // Only direct, non-companion attacks drain. Ignore excess overkill,
  // execute bonuses and secondary effects, then apply normal healing limits.
@@ -387,7 +387,13 @@ class Run{
  if(this.has(46))this.reloadAttacks();
  if(this.evo(11))for(let j=0;j<this.phase;j++)this.ally(3,5,3,1,offset(p,tau*j/this.phase,24))
  }
- dodge(){if(this.perfect)return;this.perfect=true;this.dodged=true;this.evading=.42;if(this.has(66))this.heal(6);if(this.mod===4){this.heal(10);this.shield(12)}this.rage(30);this.p.ifr=.67;this.pop(this.p,'完美闪避','#ffe869',22);this.blast(this.p,137,32,'#d7fafd',-1,185);if(this.has(26)){this.p.scd=0;this.purge()}}
+ dodge(){if(this.perfect)return;this.perfect=true;this.dodged=true;this.evading=.42;
+ // A perfect dash fills the three set pips. No free attack or repeat proc
+ // while the dash is still touching projectiles.
+ if(this.weapons)for(let i=0;i<3;i++)if(Weapons.count(this,i)>=2){
+  this.weaponBeats[i]=3;this.primedUntil=this.t+.6;break
+ }
+ if(this.has(66))this.heal(6);if(this.mod===4){this.heal(10);this.shield(12)}this.rage(30);this.p.ifr=.67;this.pop(this.p,this.primedUntil>this.t?'完美闪避 · 蓄能':'完美闪避','#ffe869',22);this.blast(this.p,137,32,'#d7fafd',-1,185);if(this.has(26)){this.p.scd=0;this.purge()}}
  purge(){this.shots=this.shots.filter(q=>!q.bad);this.fxAt(this.p,'#c7ffff',382,.48)}
  bite(){let p=this.p;this.blast(p,171,43+18*this.phase,'#fc8072',5);if(this.closest(p,192))this.heal(2+this.phase)}
  tryAutoSkill(){
@@ -597,10 +603,38 @@ class Run{
  }
  orbs(n,dt,k){this.tick('orbs'+k,dt,.16,()=>{for(let i=0;i<n;i++){let b=offset(this.p,this.t*3.1+i*tau/n,k===3?99:129);this.blast(b,39,19,inkFx[k],k);if(k===3)for(let q of this.shots)if(q.bad&&dist(q,b)<51)q.t=0}})}
 
+ // An elite commits to three trajectories. The aim is fixed when
+ // telegraphed and the very same directions are used on release.
+ eliteVolley(e,d,t,dt){
+  if(e.stun>0){e.stun-=dt;return true}
+  if(e.wind>0){
+   if(this.p.dash>0&&d<e.r+this.p.r+7){
+    this.dashHit.add(e.uid);this.dodge();
+    e.wind=0;e.stun=1.15;e.act=max(e.act,.4);
+    this.shatter(e,'打断');return true
+   }
+   e.wind-=dt;
+   if(e.wind<=0)for(const delta of [-.28,0,.28])
+    this.fire(e,e.aim+delta,10+min(24,this.wave)*.48,9,{bad:true,v:238,t:2.1,r:8,volley:true});
+   return true
+  }
+  if(this.wave>=3&&this.t>=this.nextVolley&&this.t>=(e.volleyAt??2.2)&&
+    d>92&&d<385&&!(e.prep>0||e.charge>0||e.freeze>0)){
+   e.wind=.92;e.aim=t;e.volleyAt=this.t+6;this.nextVolley=this.t+2.7;
+   return true
+  }
+  return false
+ }
+ shatter(e,text){
+  this.pop(e,text,'#9bfff6',22);this.sound('block');
+  this.breaks.push({x:e.x,y:e.y-(e.boss?43:19),at:this.t,boss:e.boss});
+  if(this.breaks.length>3)this.breaks.shift()
+ }
  enemy(e,dt){
  let p=this.p,t=angle(e,p),d=dist(e,p),k=e.id,n=min(this.wave,24);
  e.blink-=dt;e.guard=(e.guard||0)-dt;e.react=(e.react||0)-dt;e.frost=(e.frost||0)-dt;e.freeze=(e.freeze||0)-dt;e.slow-=dt;e.burn-=dt;e.venom-=dt;
  if(e.burn>0){e.tick=(e.tick||0)-dt;if(e.tick<=0){e.tick=.47;this.hit(e,((e.fire||0)+2.3)*(!this.skillSystem&&this.has(2)?2:1));if(!e.hp||e.hp<=0)return}}
+ if(e.elite&&!e.boss&&this.skillSystem&&this.eliteVolley(e,d,t,dt))return;
  let speed=e.speed*(e.slow>0?.47:1)*(e.freeze>0?.02:1),bad={bad:true};e.act-=dt;
  // Only recycle ordinary stragglers after sustained separation. Keep HP
  // and status effects, and never relocate bosses, elites or charges.
@@ -680,7 +714,9 @@ class Run{
  e.x=clamp(e.x+(cos(t)*speed+e.vx)*dt,X-13,W-X+13);
  e.y=clamp(e.y+(sin(t)*speed+e.vy)*dt,Y-17,H-Y+17);e.vx*=max(0,1-7*dt);e.vy*=max(0,1-7*dt);
  if(d<e.r+p.r+7&&p.dash>0){
- if(!this.dashHit.has(e.uid)){this.dashHit.add(e.uid);this.dodge();if(this.who===3||this.evo(1)||this.has(34))this.hit(e,42+this.phase*17,6)}
+ if(!this.dashHit.has(e.uid)){this.dashHit.add(e.uid);this.dodge();
+ if(this.skillSystem&&e.boss&&e.guard>0){e.guard=0;this.shatter(e,'破甲')}
+ if(this.who===3||this.evo(1)||this.has(34))this.hit(e,42+this.phase*17,6)}
  }else if(d<p.r+e.r-3)this.hurt((e.boss?20+n*.45:this.skillSystem&&this.diff>0?12+n*.83:9+n*.51)*(e.elite?1.31:1),e)
  }
  ring(a,inner,r,n){this.traps.push({x:a.x,y:a.y,r,inner,n,t:1.42,max:1.42})}
@@ -702,6 +738,7 @@ class Run{
  else if(z.t<=0){this.found=true;this.cache=null}}
  }
  this.shake=max(0,this.shake-34*dt);
+ while(this.breaks.length&&this.t-this.breaks[0].at>.44)this.breaks.shift();
  for(let i=this.impacts.length-1;i>=0;i--){
  const mark=this.impacts[i];if(this.t-mark.at>=mark.life)this.impacts.splice(i,1)
  }
@@ -770,13 +807,15 @@ class Run{
   if(dist(q,p)<18){q.t=0;continue}
   q.theta=angle(q,p);q.v=628
  }
- if(q.seek){let e=this.closest(q,590,q.seen);if(e){let a=angle(q,e)-q.theta;q.theta+=Math.atan2(sin(a),cos(a))*min(1,dt*10)}}
+ if(q.seek){let e=q.focus?.hp>0&&!q.seen.includes(q.focus.uid)?q.focus:this.closest(q,590,q.seen);if(e){let a=angle(q,e)-q.theta;q.theta+=Math.atan2(sin(a),cos(a))*min(1,dt*10)}}
  q.x+=cos(q.theta)*q.v*dt;q.y+=sin(q.theta)*q.v*dt;
  if(q.x<6||q.x>W-6||q.y<6||q.y>H-6)q.t=0;
  if(q.bad){if(dist(p,q)<p.r+q.r){q.t=0;if(p.dash>0)this.dodge();else this.hurt(q.d,{x:q.x-cos(q.theta)*24,y:q.y-sin(q.theta)*24})}continue}
  for(let e of this.en){
  if(e.hp<=0||q.seen.includes(e.uid)||dist(q,e)>e.r+q.r)continue;
- q.seen.push(e.uid);if(q.blast){if(q.ally){this.fxAt(e,inkFx[q.k],q.blast);for(let j of this.en)if(dist(j,e)<=q.blast+j.r)this.hit(j,q.d,q.k,true)}else this.blast(e,q.blast,q.d,inkFx[q.k],q.k);q.t=0;break}
+ q.seen.push(e.uid);
+ if(q.armId!=null&&typeof WeaponFX!=='undefined')WeaponFX.hit(this,q,e);
+ if(q.blast){if(q.heroFX&&typeof HeroFX!=='undefined')HeroFX.impact(this,q,e);if(q.ally){this.fxAt(e,inkFx[q.k],q.blast);for(let j of this.en)if(dist(j,e)<=q.blast+j.r)this.hit(j,q.d,q.k,true)}else this.blast(e,q.blast,q.d,inkFx[q.k],q.k);q.t=0;break}
  this.hit(e,q.d,q.k,q.ally);this.fxAt(q,inkFx[q.k],14,.17,'dust');
  if(q.moon){q.moon=false;this.chain(e,1+this.phase,17)}
  if(q.k===4&&!q.ally&&!q.leaf&&q.bounce>0&&this.own(4)&&this.own(7)&&this.t>=this.nextConduit){

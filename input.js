@@ -1,7 +1,12 @@
 function setupHUD(){
  let g=game;html('hud','<div class="life"><div class="avatar">'+heroPic(g.who,g.route)+'<b>Lv.'+g.level+'</b></div><div class="meters"><div class="meter hp"><i id="hp"></i><span id="health"></span></div><div class="meter xp"><i id="xp"></i></div><div class="meter fury"><i id="fury"></i></div></div></div>'+
  '<div class="clock"><div>'+g.head+'</div><b id="timer">0:00</b></div><div class="tools">'+coin('<span id="coinsNow">'+g.gold+'</span>')+round('audio',profile.audio?'sound':'mute','声音')+round('pause','pause','暂停')+'</div>'+
- '<div class="gear skillHud">'+ids(4).map(i=>{const o=g.org[i];return o?'<span class="skillHudSlot '+(o.combo?'advanced':'')+'" title="'+Skills.name(o)+'"><img src="'+organArt(o.id)+'" alt="'+Skills.name(o)+'"><i id="skillCharge'+i+'"></i><small>'+(Skills.name(o).slice(0,4))+' · '+o.star+'</small></span>':'<span class="skillHudSlot empty"><b>空</b></span>'}).join('')+'</div>'+
+ '<div class="gear skillHud">'+ids(4).map(i=>{
+   const o=g.org[i];if(!o)return '<span class="skillHudSlot empty"><b>空</b></span>';
+   const d=o.combo?Skills.fusionProfile(o.combo):Skills.get(o.skill);
+   return '<span class="skillHudSlot '+(o.combo?'advanced':'')+'" title="'+d.name+'" style="--ink:'+d.color+'">'+ico(d.icon)+
+    '<i id="skillCharge'+i+'"></i><b>'+(o.combo?'◆':o.star)+'</b><small>'+d.name+'</small></span>'
+ }).join('')+'</div>'+
  (g.grade?'<div class="bossbar"><div class="meter"><i id="bossHp"></i><span id="bossName">'+bossNames[g.foe]+'</span></div></div>':'')+
  '<div class="helpbar">WASD 移动　空格 冲刺　E 技能　Esc 暂停</div>');
  html('controls',btn('dash',ico('dash')+'<b>冲刺</b><i id="dc"></i>','action')+btn('skill',ico(parts[beasts[g.who][9]][4])+'<b>'+(profile.autoSkill?'自动大招':'专属技')+'</b><i id="sc"></i>','action big'));
@@ -67,7 +72,7 @@ function trigger(key){
 function handle(cmd){
  let [a,b]=cmd.split(':'),i=Number(b),g=game;
  if(a==='skipFilm'){Evolution.finish();return}
- if(a==='autoSkill'||a==='filmMotion'){toggleOption(a);return}
+ if(a==='autoSkill'||a==='filmMotion'||a==='calmFx'){toggleOption(a);return}
  if(a==='squad'){
   if(Math.floor(profile.who/5)*5!==i){profile.who=i+profile.who%min(5,beasts.length-i);save();roster()}
   return

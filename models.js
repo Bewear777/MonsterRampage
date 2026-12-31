@@ -279,103 +279,182 @@ function mount(p,k,i,level=1){
  for(let j=0;j<level;j++)gem(g,rim,.14*(j-(level-1)/2),-.30,.283,.067,.076,.044);
  return g
 }
-// Two outer shoulder pivots and a right-hand outrigger leave the four
-// skill sockets, both eyes and the crown visible. Each assembly compiles
-// to a single joint in battle. The same meshes bake into the 2D profile.
+// The yoke and the rank plate are fixed to the saddle. Only the working
+// head pivots. As with the limbs, all pieces are batched into one joint.
 function weaponMount(b,o,slot,links){
- const side=slot===0?-1:1,low=slot===2,lv=o.star;
- const w=obj(b,side*(low?2.13:1.86),low?.66:2.65,low?1.02:.94,-.26,-side*.09,-side*.1);
- w.name='weapon:'+slot+':'+o.id+':'+lv;
- const size=(low?.74:.82)+.053*(lv-1);
+ const side=slot===0?-1:1,low=slot===2,lv=o.star,kind=o.id;
+ const x=(low?2.018:1.84)*side,y=low?.74:2.68,z=low?1.04:.94;
+ const size=(low?.827:.90)+.052*(lv-1);
+ const set=Math.floor(kind/3),tint=[0xff542a,0x28d9f4,0xa665fa][set];
+ const trim=[0x912437,0x1766b6,0x5b38ba][set],glow=[0xffec73,0xc6ffff,0xffb9f6][set];
+ const rim=[0,0xffb470,0x80faff,0xffd42d,0xff70c7][lv];
+ const saddle=obj(b,x,y,z,-.23,-side*.075);
+ saddle.scale.set(side*size,size,size);
+ // A coloured articulated brace with a gold rivet. Everything behind the
+ // sprite uses the harness layer, including the inlay, in fallback mode.
+ const hy=low?.042:-.673;
+ sweep(saddle,coal,[[-1.25,low?.38:-1.11,-1.14,.073],[-.647,hy,-.758,.086],[-.33,low?-.19:-.421,-.65,.097],[0,-.29,-.13,.134]]).name='harness';
+ sweep(saddle,tint,[[-1.19,low?.36:-1.07,-1.063,.023],[-.647,hy+.015,-.677,.04],[-.33,low?-.165:-.413,-.554,.032],[0,-.276,-.046,.026]]).name='harness';
+ oval(saddle,gold,-.647,hy,-.713,.132,.129,.098).name='harness';
+ gem(saddle,trim,-.647,hy,-.615,.085,.087,.057).name='harness';
+ oval(saddle,ink,0,-.29,-.125,.217,.186,.16);
+ tor(saddle,links>1?gold:trim,0,-.29,-.046,.161,.053);
+ // Lacquered level band and the pair of set pennants.
+ oval(saddle,ink,0,-.426,.274,.104+.061*lv,.108,.053);
+ for(let i=0;i<lv;i++)gem(saddle,rim,(i-(lv-1)/2)*.142,-.417,.337,.073,.088,.045);
+ if(links>1)each(a=>{
+  gem(saddle,tint,.355*a,-.362,.088,.086,.194,.073,-a*.83);
+  if(links===3)gem(saddle,glow,.409*a,-.467,.117,.064,.155,.061,-a*1.29)
+ });
+ const w=obj(b,x,y,z,-.23,-side*.075,-side*(low?.07:.15));
+ w.name='weapon:'+slot+':'+kind+':'+lv;
  w.scale.set(side*size,size,size);
- const set=Math.floor(o.id/3),tint=[0xff572c,0x40d9ff,0xb17eff][set];
- const trim=[0xf89c3a,0x207cc6,0x773cc6][set];
- const glow=[0xffeb72,0xb7ffff,0xffbdea][set];
- const rim=[0,0xecbb87,0x8dffed,0xffd73a,0xff85e3][lv];
- sweep(w,coal,[[-1.34,low?.36:-1.04,-1.13,.082],[-.35,low?-.05:-.53,-.58,.088],[0,-.26,-.07,.122]]).name='harness';
- // Riveted swivel and weapon-specific silhouette.
- oval(w,coal,0,-.26,-.03,.21,.18,.15);
- tor(w,links>1?gold:trim,0,-.26,.04,.155,.047);
- switch(o.id){
- case 0:{ // Steam cannon, slotted orange jacket and coal-black bore
-  const barrel=obj(w,0,.06,0,.94,0,-.63);
-  cone(barrel,coal,0,0,0,.33,.82,0,0,.84);
-  cone(barrel,tint,0,.036,0,.337,.34,0,0,.93);
-  for(let i=-1;i<=1;i++)tor(barrel,i?gold:trim,0,i*.16,0,.332,.031,Pi/2);
-  tor(barrel,gold,0,.412,0,.31,.065,Pi/2);
-  oval(barrel,ink,0,.43,0,.24,.031,.24);
-  oval(barrel,glow,0,.46,0,.15,.023,.15);
-  cone(w,coal,-.19,.29,-.18,.094,.33);
-  tor(w,trim,-.19,.44,-.18,.094,.024,Pi/2);
+ const plate=(parent,c,depth,pts,h=.052)=>face(obj(parent,0,0,depth),c,pts,h);
+ const pair=cb=>each(a=>{const half=obj(w);half.scale.x=a;cb(half)});
+ const rod=(height=.81)=>{
+  cone(w,coal,0,-.063,0,.09,height,0,0,.9);
+  tor(w,gold,0,-.223,0,.089,.031,Pi/2);
+  tor(w,gold,0,.071,0,.089,.03,Pi/2)
+ };
+ switch(kind){
+ case 0:{ // Acorn bombard. Bell mouth, sight, vented jacket, twin exhausts.
+  const barrel=obj(w,0,.048,0,.82,0,-.39);
+  oval(barrel,trim,0,-.198,0,.371,.362,.354);
+  cone(barrel,coal,0,.045,0,.37,.78,0,0,.84);
+  cone(barrel,tint,0,.063,0,.379,.419,0,0,.945);
+  for(const a of [-.132,.222,.395])tor(barrel,a===.222?coal:gold,0,a,0,.337,.049,Pi/2);
+  tor(barrel,lv>=2?glow:gold,0,.467,0,.315,.071,Pi/2);
+  oval(barrel,ink,0,.483,0,.274,.022,.274);
+  oval(barrel,0xe64124,0,.507,0,.176,.019,.177);
+  oval(barrel,glow,0,.528,0,.096,.013,.097);
+  for(let j=-1;j<=1;j++)cube(barrel,ink,.131*j,.047,.36-.031*Math.abs(j),.058,.208,.032,-.13);
+  if(lv>=2){
+   cone(w,coal,-.317,.292,-.117,.099,.383,.216,0,.95);
+   tor(w,gold,-.359,.476,-.121,.109,.037,1.56,0,.21)
+  }
+  if(lv>=3)each(a=>{
+   const vent=obj(w,.343*a,-.09,-.012,.62,0,-a*.45);
+   cone(vent,trim,0,.014,0,.14,.41,0,0,.91);
+   tor(vent,gold,0,.21,0,.118,.031,Pi/2);
+   oval(vent,glow,0,.23,0,.094,.028,.088)
+  });
+  if(lv===4){
+   flame(w,-.391,.533,-.127,.473);
+   for(let j=-1;j<=1;j++)gem(w,gold,.11*j,.498,.026,.079,.212-.055*Math.abs(j),.066,-j*.25)
+  }
   break
  }
- case 1: // Double axe, hot edge
-  cone(w,coal,0,.046,0,.074,.84,0,0,.82);
-  each(a=>{
-   const edge=obj(w);edge.scale.x=a;
-   face(edge,glow,[[0,.23],[.361,.535],[.48,.3],[.483,.083],[.394,-.158],[.165,.028],[.052,.093]]);
-   const head=obj(edge,0,0,.08);
-   face(head,tint,[[0,.21],[.333,.447],[.382,.181],[.34,-.073],[.063,.103]])
+ case 1: // Fanged bearded axe, molten channels and a crest of flame
+  rod(1.021);
+  pair(h=>{
+   plate(h,trim,-.13,[[.03,.336],[.46,.633],[.562,.335],[.537,.03],[.368,-.239],[.294,-.043],[.047,.087]],.173);
+   plate(h,glow,.053,[[.442,.554],[.533,.33],[.511,.052],[.377,-.174],[.331,-.018],[.326,.228]]);
+   plate(h,tint,.112,[[.03,.331],[.414,.563],[.423,.228],[.332,-.023],[.217,.094],[.04,.125]]);
+   if(lv>=2)plate(h,0xffb32c,.172,[[.044,.235],[.34,.434],[.269,.246],[.325,.198],[.288,.096]]);
+   if(lv>=3)gem(h,glow,.269,.552,.008,.089,.259,.081,-.61)
   });
-  gem(w,gold,0,.206,.177,.143,.315,.125);break;
- case 2: // Fire crossbow
-  sweep(w,coal,[[-.463,.43,0,.062],[0,.152,0,.114],[.463,.43,0,.062]]);
-  sweep(w,gold,[[-.46,.42,-.07,.026],[0,-.171,-.07,.029],[.46,.42,-.07,.026]]);
-  cone(w,trim,0,.093,.06,.105,.78,0,0,.68);
-  gem(w,tint,0,.41,.127,.165,.328,.133);
-  gem(w,glow,0,.41,.216,.079,.225,.078);
-  each(a=>oval(w,tint,a*.439,.407,0,.101));break;
- case 3: // Three-pronged ice spear
-  cone(w,coal,0,.052,0,.081,.83,0,0,.91);
-  each(a=>{
-   sweep(w,trim,[[0,.05,0,.088],[.214*a,.068,0,.083],[.332*a,.318,0,.045]]);
-   gem(w,tint,a*.31,.362,0,.115,.259,.102,-a*.238)
+  gem(w,coal,0,.256,.207,.189,.332,.112);
+  gem(w,gold,0,.259,.272,.129,.235,.093);
+  if(lv===4)flame(w,0,.461,.164,.628);
+  break;
+ case 2: // Recurve ballista, trigger stock, split rails, feathered limbs
+  cube(w,trim,0,-.006,0,.185,.86,.158);
+  cube(w,gold,0,.04,.079,.118,.804,.085);
+  pair(h=>{
+   sweep(h,coal,[[0,.12,0,.105],[.258,.306,0,.097],[.506,.24,0,.075],[.556,.131,.031,.03]]);
+   sweep(h,glow,[[.541,.152,-.014,.027],[.025,-.25,-.044,.018]]);
+   gem(h,tint,.34,.3,.069,.11,.27,.094,-1.22);
+   if(lv>=2)gem(h,gold,.414,.406,-.018,.099,.241,.088,-.75);
+   if(lv>=3)gem(h,tint,.25,.588,-.06,.087,.242,.064,-.346);
+   if(lv===4){
+    cube(h,bone,.236,.059,.132,.042,.478,.04,-.03);
+    gem(h,glow,.24,.426,.13,.101,.185,.079)
+   }
   });
-  gem(w,glow,0,.402,0,.148,.392,.138);
-  tor(w,gold,0,.04,0,.102,.032,Pi/2);break;
- case 4: // Seawater mallet
-  cone(w,trim,0,-.005,0,.103,.73,0,0,.85);
-  cube(w,coal,0,.197,0,.761,.44,.37);
-  each(a=>{
-   cone(w,tint,a*.36,.196,0,.313,.174,a*Pi/2,0,.77);
-   tor(w,glow,a*.313,.196,0,.289,.029,0,Pi/2)
+  cube(w,bone,0,.091,.187,.057,.621,.053);
+  gem(w,tint,0,.491,.171,.157,.336,.109);
+  gem(w,glow,0,.525,.249,.078,.213,.071);break;
+ case 3: // Crystal harpoon. A split diamond blade grows into a trident.
+  rod(1.069);
+  pair(h=>{
+   sweep(h,trim,[[0,.09,0,.085],[.25,.057,0,.092],[.382,.239,0,.026]]);
+   gem(h,tint,.346,.239,0,.114,.189,.092,-.506);
+   if(lv>=2)gem(h,glow,.374,.393,0,.087,.241,.085,-.274);
+   if(lv>=3)gem(h,trim,.234,.414,-.069,.109,.333,.085,-.224);
+   if(lv===4)gem(h,0x96ffff,.482,.591,.051,.084,.167,.084,-.107)
   });
-  gem(w,gold,0,.197,.197,.194,.238,.103);
-  gem(w,tint,0,.197,.262,.11,.163,.078);break;
- case 5: // Serrated frost wheel
-  tor(w,trim,0,.141,0,.294,.083);
-  for(let i=0;i<6;i++){
-   const fin=obj(w,0,.141,0,0,0,i*Pi/3);
-   gem(fin,tint,.049,.312,.045,.12,.21,.073,.432);
-   oval(fin,glow,0,.222,.043,.048)
+  gem(w,trim,0,.445,0,.21,.482,.166);
+  gem(w,tint,0,.452,.091,.158,.43,.121);
+  gem(w,bone,0,.481,.197,.057,.296,.049);
+  gem(w,gold,0,.036,.101,.162,.176,.089);break;
+ case 4: // Wave drum. Capped impact faces and a foaming wave in relief.
+  rod();
+  cube(w,trim,0,.218,0,.859,.501,.448);
+  pair(h=>{
+   cone(h,coal,.409,.218,0,.343,.214,Pi/2,0,.91);
+   tor(h,tint,.457,.218,0,.313,.042,0,Pi/2);
+   tor(h,glow,.335,.218,0,.311,.038,0,Pi/2);
+   if(lv>=2)cube(h,gold,.235,.22,.036,.067,.561,.455);
+   if(lv>=3)gem(h,tint,.296,.532,0,.162,.22,.146,-.624);
+   if(lv===4)gem(h,glow,.149,.603,0,.109,.259,.129,-.22)
+  });
+  oval(w,0x174482,0,.222,.231,.26,.214,.058);
+  sweep(w,glow,[[-.248,.133,.292,.011],[-.11,.22,.31,.065],[.046,.354,.31,.056],[.133,.3,.311,.038],[.115,.241,.313,.009]]);
+  sweep(w,tint,[[-.212,.116,.319,.014],[.034,.155,.317,.05],[.207,.21,.314,.011]]);
+  break;
+ case 5:{ // Fold-out turbine. The hooks and their ice tips spin as one.
+  tor(w,trim,0,0,0,.319,.084);
+  const n=lv+3;
+  for(let i=0;i<n;i++){
+   const fin=obj(w,0,0,0,0,0,i*2*Pi/n);
+   plate(fin,tint,.028,[[-.17,.256],[-.063,.444],[.22,.537],[.145,.406],[.121,.256],[0,.16]]);
+   plate(fin,glow,.095,[[-.109,.342],[-.049,.427],[.182,.502],[.026,.399]]);
+   if(lv===4)gem(fin,gold,0,.218,.13,.056,.121,.064,-.33)
   }
-  oval(w,coal,0,.141,0,.186);gem(w,glow,0,.141,.133,.099,.151,.088);break;
- case 6: // Crescent bow and twin arrows
-  sweep(w,trim,[[-.49,.041,.03,.022],[-.307,.337,.03,.098],[0,.394,.03,.082],[.307,.337,.03,.098],[.49,.041,.03,.022]]);
-  sweep(w,gold,[[-.486,.041,0,.021],[0,-.284,0,.024],[.486,.041,0,.021]]);
-  each(a=>{
-   const shaft=obj(w,a*.118,.159,.082,0,0,-a*.20);
-   cone(shaft,bone,0,0,0,.047,.804,0,0,.76);
-   gem(shaft,tint,0,.365,0,.114,.179,.11)
-  });break;
- case 7: // Orb staff with a lightning fork
-  cone(w,gold,0,.032,0,.067,.78,0,0,.95);
-  each(a=>sweep(w,trim,[[0,-.09,0,.087],[a*.238,.036,0,.107],[a*.358,.267,0,.069],[a*.277,.499,0,.009]]));
-  oval(w,tint,0,.326,0,.217);oval(w,glow,-.043,.388,.184,.077);
-  star(w,gold,0,.004,.082,.146);break;
- case 8: // Five-point throwing star with a jeweled hub
-  star(w,tint,0,.134,0,.554);
-  star(w,gold,0,.134,.131,.404);
-  oval(w,trim,0,.134,.222,.151,.151,.085);
-  gem(w,bone,0,.134,.288,.067,.106,.046);break
+  oval(w,coal,0,0,.067,.207);
+  tor(w,gold,0,0,.198,.145,.036);
+  gem(w,glow,0,0,.223,.107,.15,.087);break
  }
- // Level pips and the extra wings of an active two- or three-piece set.
- oval(w,ink,0,-.316,.157,.102+.061*lv,.107,.046);
- for(let i=0;i<lv;i++)gem(w,rim,(i-(lv-1)/2)*.144,-.316,.21,.072,.088,.043);
- if(links>1)each(a=>{
-  gem(w,tint,.402*a,-.274,0,.087,.186,.068,-a*.87);
-  if(links===3)gem(w,glow,.436*a,-.388,0,.06,.144,.049,-a*1.36)
- })
+ case 6: // Moon bow. Twin nocked arrows and inlaid crescent limbs
+  pair(h=>{
+   sweep(h,trim,[[0,.207,.009,.078],[.288,.313,0,.093],[.504,.156,0,.073],[.522,-.084,0,.018]]);
+   sweep(h,glow,[[.047,.277,.05,.036],[.31,.334,.049,.052],[.497,.155,.041,.018]]);
+   sweep(h,gold,[[.52,-.078,0,.024],[0,-.323,0,.019]]);
+   const arrow=obj(h,.114,.133,.107,0,0,-.18);
+   cone(arrow,bone,0,0,0,.039,.742,0,0,.96);
+   gem(arrow,tint,0,.408,0,.11,.203,.086);
+   if(lv>=2)gem(h,gold,.421,.349,-.014,.082,.182,.064,-.705);
+   if(lv>=3)gem(arrow,glow,0,.459,.061,.054,.17,.038);
+   if(lv===4)star(h,glow,.455,.594,.065,.134)
+  });
+  gem(w,trim,0,.188,.183,.17,.208,.096);
+  star(w,gold,0,.188,.274,.127);break;
+ case 7: // Orrery wand. Tilting brass orbit, electric rune, satellite
+  rod();
+  oval(w,trim,0,.345,0,.272);
+  oval(w,tint,0,.369,.072,.226);
+  tor(w,gold,0,.344,0,.401,.059,1.246,0,.56);
+  plate(w,bone,.301,[[.043,.54],[-.124,.305],[.006,.299],[-.048,.153],[.12,.384],[.008,.39]]);
+  if(lv>=2)tor(w,glow,0,.344,.016,.373,.036,1.11,0,-.728);
+  if(lv>=3)each(a=>star(w,gold,.36*a,.35+.18*a,.108,.13));
+  if(lv===4){
+   star(w,glow,0,.784,.057,.176);
+   tor(w,gold,0,.136,.034,.173,.039,1.34)
+  }
+  break;
+ case 8: // Shuriken with five swept knife blades around a hollow boss
+  for(let i=0;i<5;i++){
+   const h=obj(w,0,0,0,0,0,i*.4*Pi);
+   plate(h,trim,-.045,[[-.183,.139],[.017,.583],[.132,.316],[.221,.177],[.037,.072]],.094);
+   plate(h,lv>=2?gold:tint,.069,[[-.13,.173],[.017,.531],[.033,.266],[.079,.179]]);
+   if(lv>=3)gem(h,glow,.146,.313,.089,.066,.174,.041,.57);
+   if(lv===4)gem(h,bone,0,.457,.133,.048,.13,.052,-.274)
+  }
+  tor(w,gold,0,0,.107,.163,.048);
+  oval(w,ink,0,0,.07,.144);
+  star(w,glow,0,0,.206,.104);break
+ }
+ w.traverse(node=>{if(node.isMesh)node.userData.armSlot=slot})
 }
 // Ignore HP, gold, cooldowns and other per-frame changes. Old save fields
 // contain everything needed to reconstruct the complete outfit.
@@ -941,7 +1020,11 @@ function bake(g,key,gearOnly){
  const back=gearOnly?document.createElement('canvas'):null;
  if(back){back.width=width;back.height=height}
  const straps=back&&ctx.createImageData(width,height);
- const depth=new Float32Array(width*height).fill(-Infinity),s=width/portraitWidth;
+ // In sprite mode each pivot has its own depth map and cached image.
+ // Moving an axe must not leave a cut-out in the creature's saddle.
+ const plane=()=>new Float32Array(width*height).fill(-Infinity);
+ const baseDepth=plane(),s=width/portraitWidth;
+ const arms=gearOnly?(g.weapons||[]).map(()=>({image:ctx.createImageData(width,height),depth:plane()})):[];
  const id=beastId(g.who),model=gearOnly?new T.Group():build(id,g.route,g.phase,g.org,false,g);
  if(gearOnly){high=false;equip(model,id,g.org,g)}
  model.rotation.x=.248;model.updateMatrixWorld(true);
@@ -949,7 +1032,8 @@ function bake(g,key,gearOnly){
  let verts=new Float32Array(0);
  model.traverse(o=>{
   if(!o.isMesh)return;
-  const pixels=straps&&o.name==='harness'?straps.data:image.data;
+  const arm=arms[o.userData.armSlot],depth=arm?arm.depth:baseDepth;
+  const pixels=arm?arm.image.data:straps&&o.name==='harness'?straps.data:image.data;
   const geo=o.geometry,c=o.material.color,idx=geo.index?.array,{position,normal:ns}=geo.attributes;
   normal.getNormalMatrix(o.matrixWorld);
   const count=position.count;
@@ -985,7 +1069,12 @@ function bake(g,key,gearOnly){
  });
  ctx.putImageData(image,0,0);
  if(back)back.getContext('2d').putImageData(straps,0,0);
- return {canvas,key,back}
+ const joints=arms.map(a=>{
+  const part=document.createElement('canvas');part.width=width;part.height=height;
+  part.getContext('2d').putImageData(a.image,0,0);
+  return part
+ });
+ return {canvas,key,back,joints}
 }
 function preview(canvas,g){
  if(!canvas)return;
@@ -995,19 +1084,27 @@ function preview(canvas,g){
  ctx.clearRect(0,0,canvas.width,canvas.height);
  ctx.drawImage(portrait.canvas,0,0,canvas.width,canvas.height)
 }
-function attachments(ctx,g,r,back){
+function attachments(ctx,g,r,back,quality,bob,j,flinch,lunge){
  const key=signature(g);
  if(layer?.key!==key)layer=bake(g,key,true);
  let s=.789*r,w=portraitWidth*s;
- ctx.drawImage(back?layer.back:layer.canvas,-w/2,-portraitTop*s-r*.1,w,w*5/6)
+ const top=-portraitTop*s-r*.1;
+ ctx.drawImage(back?layer.back:layer.canvas,-w/2,top,w,w*5/6);
+ if(!back)layer.joints.forEach((canvas,i)=>{
+  const low=i===2,x=(low?2.018:i?1.84:-1.84)*s;
+  const y=((low?1.04:.94)*Math.sin(.248)-(low?.74:2.68)*Math.cos(.248))*s-r*.1;
+  ctx.save();ctx.translate(x,y);
+  if(typeof WeaponFX!=='undefined')WeaponFX.sprite(ctx,g,i,quality,x,y,s,bob,j,flinch,lunge);
+  ctx.drawImage(canvas,-w/2-x,top-y,w,w*5/6);ctx.restore()
+ })
 }
 // Place only the supports behind the original sprite, never across its face.
 function harness(ctx,g,r){attachments(ctx,g,r,true)}
-function overlay(ctx,g,r,bob,j,flinch=0,lunge=0){
+function overlay(ctx,g,r,bob,j,flinch=0,lunge=0,quality=1){
  ctx.save();ctx.translate(g.p.x+lunge*6,g.p.y-bob);
  ctx.rotate(j*.044+flinch*.12+lunge*.12);
  ctx.scale(g.p.dx<-.1?-1:1,1-flinch*.09);
- attachments(ctx,g,r,false);
+ attachments(ctx,g,r,false,quality,bob,j,flinch,lunge);
  ctx.restore()
 }
 

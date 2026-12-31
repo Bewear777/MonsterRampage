@@ -1,4 +1,4 @@
-"""Run 3.0 and 3.1 at the same Pages URL, in an isolated mobile Chromium profile.
+"""Run 3.0 and 3.2 at the same Pages URL, in an isolated mobile Chromium profile.
 
 No network or live data. Requires the 3.0 Git commit and Python Playwright.
 Only setup is accelerated (progress, Lv.4 skills, station position). The old
@@ -236,7 +236,7 @@ def main():
         v30 = False
         p.set_viewport_size({'width':390,'height':844})
         p.reload()
-        assert p.url == SITE and '3.1' in p.title() and p.evaluate('gameScreen.rotated')
+        assert p.url == SITE and '3.2' in p.title() and p.evaluate('gameScreen.rotated')
         assert stored(p) == old
         for mode in (0, 1, 2):
             if mode == 1:
@@ -245,7 +245,7 @@ def main():
             continue_slot(p, mode, old)
             assert not errors, errors
         browser.close()
-    print('PASS 3.0 → 3.1 same-origin migration, controls, purchase, progress, settings, no cross-slot writes')
+    print('PASS 3.0 → 3.2 same-origin migration, controls, purchase, progress, settings, no cross-slot writes')
 
 
 if __name__ == '__main__':

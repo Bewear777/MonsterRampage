@@ -144,39 +144,58 @@ const Skills=(()=>{
     range=d.range*(1+.07*(lv-1))*(g.has(1)?1.17:1)*([0,5,6,10].includes(v)&&g.has(20)?1.25:1);
   if([0,5,6,10].includes(v)&&g.has(20))pow*=1.45;
   if(g.has(0))pow*=1.13;if(g.has(3))pow*=1.18;
-  let fire=(pos,theta,n=pow,opt={})=>{if(g.has(47))for(let j of [-1,1])g.fire(pos,theta+j*.075,n*.8,v,{...opt,skillTint:c});else g.fire(pos,theta,n,v,{...opt,skillTint:c})};
-  let burst=(pos,r,n=pow,knock=0)=>g.blast(pos,r,n,c,v,knock);
+  // Visual metadata is local to a cast. The renderer never advances simulation.
+  const art=typeof HeroFX==='undefined'?null:HeroFX.begin(g,d,lv,a,range);
+  const fire=(pos,theta,n=pow,opt={})=>{
+   const opts={...opt,skillTint:c,heroFX:art};
+   if(g.has(47))for(let j of [-1,1])g.fire(pos,theta+j*.075,n*.8,v,opts);
+   else g.fire(pos,theta,n,v,opts)
+  };
+  const burst=(pos,r,n=pow,knock=0)=>{
+   const first=g.fx.length;
+   g.blast(pos,r,n,c,v,knock);
+   if(art)HeroFX.burst(g,art,first,pos,r)
+  };
+  const zone=(...args)=>{
+   g.aura(...args);
+   if(art)HeroFX.zone(g,art,g.circles[g.circles.length-1])
+  };
+  const allyStart=g.allies.length;
   let group=()=>g.en.slice().filter(x=>x.hp>0);
   switch(d.type){
-   case 'cone':g.fxAt(p,c,range,.31,'fan',e);for(const q of group())if(dist(p,q)<range+q.r&&cos(a-angle(p,q))>.32)g.hit(q,pow,v);fire(p,a,pow*.55,{pierce:2,t:.55,r:9});break;
+   case 'cone':if(!art)g.fxAt(p,c,range,.31,'fan',e);for(const q of group())if(dist(p,q)<range+q.r&&cos(a-angle(p,q))>.32)g.hit(q,pow,v);fire(p,a,pow*.55,{pierce:2,t:.55,r:9});break;
    case 'bomb':fire(p,a,pow,{seek:true,blast:75+lv*8,r:10});break;
    case 'sweep':burst(p,range,pow,100);break;
-   case 'orbit':for(let i=0;i<4+lv;i++){const q=offset(p,tau*i/(4+lv),70);fire(q,angle(p,q),pow*.83,{pierce:2,v:340,r:9})}g.fxAt(p,c,110,.43);break;
-   case 'trail':for(let i=0;i<3;i++){let q=offset(p,a+pi,45+i*60);g.aura(q,55+lv*5,pow*.49,v,2.15)}fire(p,a,pow,{pierce:2});break;
+   case 'orbit':for(let i=0;i<4+lv;i++){const q=offset(p,tau*i/(4+lv),70);fire(q,angle(p,q),pow*.83,{pierce:2,v:340,r:9})}if(!art)g.fxAt(p,c,110,.43);break;
+   case 'trail':for(let i=0;i<3;i++){let q=offset(p,a+pi,45+i*60);zone(q,55+lv*5,pow*.49,v,2.15)}fire(p,a,pow,{pierce:2});break;
    case 'lance':fire(p,a,pow,{pierce:2+lv,r:7,v:640,sting:d.who===10});break;
-   case 'volcano':for(let i=0;i<3;i++)g.aura(offset(e,i*tau/3,40+lv*8),75+lv*7,pow,v===12?12:v,.12,.25+i*.26);break;
+   case 'volcano':for(let i=0;i<3;i++)zone(offset(e,i*tau/3,40+lv*8),75+lv*7,pow,v===12?12:v,.12,.25+i*.26);break;
    case 'slam':burst(p,range,pow,220);break;
    case 'volley':for(let i=-1;i<=1;i++)fire(p,a+i*.22,pow*.82,{pierce:1+lv,seek:lv===4,r:8});break;
-   case 'meteor':g.aura(g.dense(),100+lv*10,pow,12,.1,.48);g.fxAt(e,c,105,.4);break;
-   case 'field':g.aura(e,95+lv*8,pow,v,2.05);break;
+   case 'meteor':zone(g.dense(),100+lv*10,pow,12,.1,.48);if(!art)g.fxAt(e,c,105,.4);break;
+   case 'field':zone(e,95+lv*8,pow,v,2.05);break;
    case 'bounce':fire(p,a,pow,{bounce:2+lv,seek:true,v:465,r:8});break;
-   case 'trap':g.aura(e,100+lv*6,pow,12,.1,.58);break;
-   case 'cloud':g.aura(p,100+lv*12,pow,v,2.1);break;
+   case 'trap':zone(e,100+lv*6,pow,12,.1,.58);break;
+   case 'cloud':zone(p,100+lv*12,pow,v,2.1);break;
    case 'fan':for(let i=-2;i<=2;i++)fire(p,a+i*.235,pow*.72,{pierce:1+(lv>=3),leaf:d.who===12});break;
    case 'healshot':burst(e,80+lv*7,pow);g.heal(1.3+lv*.8);break;
-   case 'vortex':g.aura(e,105+lv*15,pow,14,2.4);break;
-   case 'summon':for(let j=0;j<1+Number(g.has(16));j++)g.ally(d.who,4.7,3,pow/16);g.fxAt(p,c,79,.42);break;
+   case 'vortex':zone(e,105+lv*15,pow,14,2.4);break;
+   case 'summon':for(let j=0;j<1+Number(g.has(16));j++)g.ally(d.who,4.7,3,pow/16);if(!art)g.fxAt(p,c,79,.42);break;
    case 'seek':for(let i=0;i<1+Number(lv>=2)+Number(lv===4);i++)fire(p,a+(i-1)*.19,pow*.78,{seek:true,v:440});break;
    case 'blade':for(let j of [-1,1])fire(p,a+j*.16,pow*.79,{blade:true,turn:g.t+.5,pierce:7,r:11,v:500,t:1.55});break;
    case 'turret':g.turret(offset(p,a+pi/2,36),5.4,pow/17);break;
    case 'pulse':burst(p,range,pow,155);for(const q of group())if(dist(p,q)<range)q.slow=max(q.slow,1.25);break;
-   case 'chain':{let x=p,seen=[];for(let i=0;i<3+lv;i++){let q=g.closest(x,i?190:range,seen);if(!q)break;seen.push(q.uid);g.fxAt(x,c,3,.26,'bolt',q);g.hit(q,pow*(1-i*.065),v);x=q}break}
+   case 'chain':{let x=p,seen=[];for(let i=0;i<3+lv;i++){let q=g.closest(x,i?190:range,seen);if(!q)break;seen.push(q.uid);if(art)HeroFX.link(g,art,x,q,i);else g.fxAt(x,c,3,.26,'bolt',q);g.hit(q,pow*(1-i*.065),v);x=q}break}
    case 'swarm':g.ally(d.who,3.8,3,pow/16);for(let i=-1;i<=1;i++)fire(p,a+i*.28,pow*.66,{seek:true,v:470});break;
-   case 'reflect':{let n=0;for(const q of g.shots)if(q.bad&&q.t>0&&dist(q,p)<138&&n<2+lv){q.t=0;n++;fire(p,angle(p,e),pow*.75,{seek:true})}burst(p,145,pow*.84,75);g.shield(min(6,2+n));break}
+   case 'reflect':{let n=0;for(const q of g.shots)if(q.bad&&q.t>0&&dist(q,p)<138&&n<2+lv){if(art)HeroFX.counter(g,art,q);q.t=0;n++;fire(p,angle(p,e),pow*.75,{seek:true})}burst(p,145,pow*.84,75);g.shield(min(6,2+n));break}
    case 'frost':burst(p,range,pow);for(const q of group())if(dist(p,q)<range&&!q.boss)q.freeze=max(q.freeze||0,.25+lv*.14);break;
-   case 'wave':burst(p,range,pow,260);g.radial(p,5+lv,pow*.36,v,{pierce:1,v:390});break;
-   case 'line':{const end=offset(p,a,range);g.fxAt(p,c,18,.28,'slash',end);for(const q of group()){let dx=q.x-p.x,dy=q.y-p.y,z=dx*cos(a)+dy*sin(a),h=abs(-dx*sin(a)+dy*cos(a));if(z>=0&&z<=range&&h<25+q.r+lv*3)g.hit(q,pow,v)}break}
-   case '幻影':g.ally(d.who,4,3,pow/16);fire(p,a,pow,{seek:true,pierce:2});g.fxAt(p,c,85,.38);break;
+   case 'wave':burst(p,range,pow,260);g.radial(p,5+lv,pow*.36,v,{pierce:1,v:390,heroFX:art});break;
+   case 'line':{const end=offset(p,a,range);if(!art)g.fxAt(p,c,18,.28,'slash',end);for(const q of group()){let dx=q.x-p.x,dy=q.y-p.y,z=dx*cos(a)+dy*sin(a),h=abs(-dx*sin(a)+dy*cos(a));if(z>=0&&z<=range&&h<25+q.r+lv*3)g.hit(q,pow,v)}break}
+   case '幻影':g.ally(d.who,4,3,pow/16);fire(p,a,pow,{seek:true,pierce:2});if(!art)g.fxAt(p,c,85,.38);break;
+  }
+
+  if(art&&['summon','turret','swarm','幻影'].includes(d.type)){
+   for(let i=allyStart;i<g.allies.length;i++)HeroFX.call(g,art,g.allies[i])
   }
   return true
  }
@@ -201,14 +220,24 @@ const Skills=(()=>{
    if(!state){state={wave:g.clock,queue:[]};echoes.set(o,state)}
    if(state.queue.length<24)state.queue.push({at:g.t+delay,action})
   };
-  const flash=(q,r=35,t=.25,k='ring')=>g.fxAt(q,c,r,t,k);
-  const line=(from,to,life=.24,k='line')=>g.fxAt(from,c,3,life,k,to);
+  // FX are clocked and capped by Run like all other effects. Positions
+  // are snapshots unless a marker is explicitly attached to a host.
+  const cue=(q,phase,r,life,extra,to)=>{
+   const i=g.fx.length;
+   g.fxAt(q,c,r,life,phase,to);
+   if(g.fx[i])Object.assign(g.fx[i],{fusionFX:f.style},extra)
+  };
   const hit=(e,n,k,ally=false)=>g.hit(e,n*mul,k,ally);
-  const burst=(q,r,n,k,push=0)=>g.blast(q,r,n*mul,c,k,push);
+  const burst=(q,r,n,k,push=0,extra)=>{
+   // Replace only this blast's default ring, never a secondary proc.
+   const i=g.fx.length;
+   g.blast(q,r,n*mul,c,k,push);
+   if(g.fx[i]?.k==='ring'&&g.fx[i].c===c)Object.assign(g.fx[i],{fusionFX:f.style,k:'impact'},extra)
+  };
   const each=(q,r,fn)=>{for(const e of g.en)if(e.hp>0&&dist(q,e)<=r+e.r)fn(e)};
   // The same endpoints describe the visible ray and its collision segment.
   const cut=(u,v,width,n,k,ally=false)=>{
-   line(u,v);const dx=v.x-u.x,dy=v.y-u.y,len2=dx*dx+dy*dy||1;
+   const dx=v.x-u.x,dy=v.y-u.y,len2=dx*dx+dy*dy||1;
    for(const e of g.en){
     if(e.hp<=0)continue;
     const x=e.x-u.x,y=e.y-u.y,t=clamp((x*dx+y*dy)/len2,0,1);
@@ -217,119 +246,120 @@ const Skills=(()=>{
   };
   const shoot=(q,dir,n,k,opts={})=>{
    const twin=g.has(47);
-   for(const j of twin?[-.062,.062]:[0])g.fire(q,dir+j,n*mul*(twin?.8:1),k,{v:540,skillTint:c,...opts,seen:[...(opts.seen||[])]})
+   for(const j of twin?[-.062,.062]:[0])g.fire(q,dir+j,n*mul*(twin?.8:1),k,{v:540,skillTint:c,fusionShot:f.style,...opts,seen:[...(opts.seen||[])]})
   };
-  f.run({g,p,target,start,pos,a,range,after,flash,line,hit,burst,each,cut,shoot})
+  f.run({g,p,target,start,pos,a,range,after,cue,hit,burst,each,cut,shoot})
  }
  recipe('刃刃','moon','霁月三斩','随自身移动连续横斩三次，每次转向最近的敌人。','claw','#ffc26d',6,1.52,256,
- ({g,p,a,range,after,cut,flash})=>{
+ ({g,p,a,range,after,cut,cue})=>{
   function slash(i){
    const e=g.closest(p,range+45),dir=e?angle(p,e):a;
-   const tip=offset(p,dir,range),h=i%2?1:-1;
-   cut(offset(p,dir,-55),tip,36,69,6);
-   for(const u of [p,tip])flash(offset(u,dir+h*pi/2,22),26,.22,'dust')
+   const root=offset(p,dir,-55),tip=offset(p,dir,range);
+   cue(root,'slash'+i,36,i===2?.34:.25,{i},tip);
+   cut(root,tip,36,69,6)
   }
   slash(0);after(.16,()=>slash(1));after(.32,()=>slash(2))
  });
  recipe('刃矢','quill','隼羽贯星','瞬间贯穿目标，穿出后向后排散射五支穿甲羽箭。','wing','#fae584',9,1.24,545,
- ({start,target,pos,a,cut,flash,shoot})=>{
-  cut(start,offset(pos,a,34),23,156,9);flash(pos,59,.31,'dust');
+ ({start,target,pos,a,cut,cue,shoot})=>{
+  const end=offset(pos,a,34);
+  cue(start,'pierce',23,.32,{a},end);cut(start,end,23,156,9);
   for(let i=-2;i<=2;i++){
    const dir=a+i*.44;
    shoot(offset(pos,dir,22),dir,32,9,{sting:true,pierce:2,seen:[target.uid]})
   }
  });
  recipe('刃阵','forge','熔炉十字','在目标脚下先后撕开交叉火痕，交点随后爆裂。','fire','#ff9d55',0,1.72,440,
- ({pos,a,after,cut,burst})=>{
-  const seam=dir=>cut(offset(pos,dir,-175),offset(pos,dir,175),31,70,0);
+ ({pos,a,after,cut,burst,cue})=>{
+  const seam=dir=>{
+   const u=offset(pos,dir,-175),v=offset(pos,dir,175);
+   cue(u,'rift',31,.52,null,v);cut(u,v,31,70,0)
+  };
   seam(a);after(.15,()=>seam(a+pi/2));after(.31,()=>burst(pos,108,78,0,116))
  });
  recipe('刃律','string','断弦天网','拉起两条雷弦将敌人拖向中线，合弦时沿线斩击。','bolt','#72ecff',7,1.55,390,
- ({start,pos,a,after,each,cut,hit,line})=>{
+ ({start,pos,a,after,each,cut,hit,cue})=>{
   const v=offset(pos,a,98);
-  for(const side of [-1,1]){
-   const dir=a+side*pi/2;
-   line(offset(start,dir,96),offset(v,dir,96),.34,'bolt')
-  }
+  cue(start,'tension',96,.31,null,v);
   each(pos,180,e=>{
    hit(e,61,7);
    if(!e.boss){e.vx=(pos.x-e.x)*6;e.vy=(pos.y-e.y)*6}
   });
-  after(.3,()=>cut(start,v,59,138,6))
+  after(.3,()=>{cue(start,'snap',59,.27,null,v);cut(start,v,59,138,6)})
  });
  recipe('刃灵','pack','双狼逐夜','两头灵狼从两侧先后穿袭。第二击对半血以下的敌人增伤。','ghost','#e8afff',3,1.55,412,
- ({target,pos,a,after,each,line,flash,hit})=>{
+ ({target,pos,a,after,each,cue,hit})=>{
   function pounce(side){
    const q=target.hp>0?target:pos,dir=a+side*pi/3;
-   line(offset(q,dir,140),offset(q,dir,-108),.28);
-   flash(q,88,.25,'dust');
+   cue(q,'pounce',88,.36,{dir:dir+pi,side});
    each(q,88,e=>hit(e,side>0&&e.hp<e.max*.5?146:88,6,true))
   }
   pounce(-1);after(.24,()=>pounce(1))
  });
  recipe('矢矢','shuttle','陨星织梭','三次转动射轴，从目标两侧对射星梭。每支星梭能穿过三名敌人。','star','#f4ceff',2,1.82,550,
- ({target,pos,a,after,flash,shoot,line})=>{
+ ({target,pos,a,after,cue,shoot})=>{
   function weave(i){
    const dir=a+i*pi/3,q=target.hp>0?target:pos;
    for(const side of [0,pi]){
     const u=offset(q,dir+side,104);
-    flash(u,26);line(u,q,.14);
+    cue(u,'gate',26,.29,{i},q);
     shoot(u,angle(u,q),43,9,{pierce:2,seek:true,v:628,r:9,t:.63})
    }
   }
   weave(0);after(.18,()=>weave(1));after(.36,()=>weave(2))
  });
  recipe('矢阵','firework','烟花游园','焰火升空，在落点炸开五瓣火花。花瓣散尽时再引爆中心。','bomb','#ffae67',12,1.67,505,
- ({pos,a,after,flash,burst,line})=>{
-  line(offset(pos,-pi/2,160),pos);
+ ({pos,a,after,cue,burst})=>{
+  cue(pos,'willow',126,.48,{a});
   burst(pos,97,93,0);
   for(let i=0;i<5;i++){
    const q=offset(pos,a+i*tau/5,126);
-   after(.12+.05*i,()=>{line(pos,q,.16);burst(q,64,48,0)})
+   after(.12+.05*i,()=>burst(q,64,48,0,0,{i}))
   }
-  after(.42,()=>{flash(pos,80,.35,'dust');burst(pos,115,110,0)})
+  after(.42,()=>burst(pos,115,110,0))
  });
  recipe('矢律','polaris','北辰霜印','冰封目标附近的小怪，随后三道雷矛依次落下并触发碎冰。','ice','#8cdeff',8,1.87,482,
- ({pos,after,each,hit,flash,line,burst})=>{
-  flash(pos,109);
-  each(pos,109,e=>{if(!e.boss)e.freeze=max(e.freeze||0,.46);hit(e,51,8)});
-  for(const i of [0,1,2]){
-   const from=offset(pos,-pi/2+(i-1)*.66,171);
-   after(.14+.11*i,()=>{line(from,pos,.18,'bolt');burst(pos,75,40,7)})
+ ({pos,after,each,hit,cue,burst})=>{
+  const frozen=[];
+  cue(pos,'seal',109,.46,{frozen});
+  each(pos,109,e=>{
+   if(!e.boss){e.freeze=max(e.freeze||0,.46);if(frozen.length<10)frozen.push(e)}
+   hit(e,51,8)
+  });
+  for(let i=0;i<3;i++){
+   const delay=.14+.11*i;
+   cue(pos,'spear',171,delay+.14,{i,delay});
+   after(delay,()=>burst(pos,75,40,7,0,{i}))
   }
  });
  recipe('矢灵','kite','白鸢巡航','两只白鸢随你盘旋三次，每轮各发一枚灵羽追击射程内生命最低的敌人。','wing','#afffe2',11,2.05,514,
- ({g,p,a,range,after,flash,line,shoot})=>{
+ ({g,p,a,range,after,cue,shoot})=>{
   function hunt(i){
    let prey=null;
    for(const e of g.en)if(e.hp>0&&dist(e,p)<=range&&(!prey||e.hp<prey.hp))prey=e;
    if(!prey)return;
    for(const dir of [a+.9+i*1.17,a+.9+i*1.17+pi]){
-    const q=offset(p,dir,82);flash(q,37,.35,'dust');
-    line(offset(q,dir,-24),q,.27);
-    shoot(q,angle(q,prey),46,9,{seek:true,ally:true,pierce:1,v:605,leaf:true})
+    const q=offset(p,dir,82);
+    cue(q,'flight',82,i===2?.41:.36,{host:p,dir,i});
+    shoot(q,angle(q,prey),46,9,{seek:true,focus:prey,ally:true,pierce:1,v:605,leaf:true})
    }
   }
   hunt(0);after(.36,()=>hunt(1));after(.72,()=>hunt(2))
  });
  recipe('阵阵','hourglass','残响沙漏','记录命中位置。短暂延迟后原地再爆，逃出沙漏的敌人也会被回声追击。','orb','#eeb5ff',14,1.75,480,
- ({pos,after,each,hit,flash,line,burst})=>{
+ ({pos,after,each,hit,cue,burst})=>{
   const marked=[];
-  flash(pos,140,.49);
+  cue(pos,'sand',140,.51);
   each(pos,140,e=>{marked.push(e);hit(e,76,14)});
-  for(const side of [-1,1]){
-   const u=offset(pos,pi/2,82*side),v=offset(u,0,49),w=offset(u,pi,49);
-   line(pos,v,.49);line(v,w,.49);line(w,pos,.49)
-  }
   after(.5,()=>{
    burst(pos,140,139,14);
-   for(const e of marked)if(e.hp>0&&dist(pos,e)>140+e.r){line(pos,e);hit(e,113,14)}
+   for(const e of marked)if(e.hp>0&&dist(pos,e)>140+e.r){cue(pos,'echo',9,.31,null,e);hit(e,113,14)}
   })
  });
  recipe('阵律','well','极夜潮井','潮井连收三次，把小怪拖向中心。井口闭合时冰爆击退。','wave','#71dffd',10,2.14,455,
- ({pos,after,each,hit,flash,burst})=>{
+ ({pos,after,each,hit,cue,burst})=>{
   function sink(r){
-   flash(pos,r,.32);
+   cue(pos,'sink',r,.34);
    each(pos,r,e=>{
     if(!e.boss){e.vx=(pos.x-e.x)*5.3;e.vy=(pos.y-e.y)*5.3}
     hit(e,42,14)
@@ -339,57 +369,57 @@ const Skills=(()=>{
   after(.7,()=>burst(pos,113,117,8,230))
  });
  recipe('阵灵','lotus','彼岸花','给最多三个目标种花。开花时毒袭周围，若宿主已倒下则返还 2 点生命。','heart','#f0a6de',1,2.06,460,
- ({g,p,pos,after,flash,line,hit,each})=>{
+ ({g,p,pos,after,cue,hit,each})=>{
   const marked=[];
   for(let i=0;i<3;i++){
    const e=g.closest(pos,168,marked.map(q=>q.uid));if(!e)break;
-   marked.push(e);flash(e,33,.6);hit(e,83,1,true)
+   marked.push(e);cue(e,'sprout',33,.56,{host:e,i});hit(e,83,1,true)
   }
   after(.55,()=>{
    const seen=new Set();
    for(const q of marked){
-    if(q.hp<=0){line(q,p,.38);g.heal(2)}
-    for(let i=0;i<3;i++)flash(offset(q,tau*i/3,43),49,.31);
+    if(q.hp<=0){cue(q,'nectar',12,.38,null,p);g.heal(2)}
+    cue(q,'bloom',96,.51,{i:marked.indexOf(q)});
     each(q,96,e=>{if(!seen.has(e.uid)){seen.add(e.uid);hit(e,145,1,true)}})
    }
   })
  });
  recipe('律律','aegis','星幕结界','星幕随身抵消至多四枚敌弹。结界收束时，每抵消一枚就增强一层反击。','shield','#71fcff',7,1.83,307,
- ({g,p,range,after,flash,line,burst})=>{
-  let blocked=0;
-  function screen(step){
-   const r=144;
-   for(let i=0;i<5;i++)line(offset(p,step*.29+i*tau/5,r),offset(p,step*.29+(i+1)*tau/5,r),.26);
-   for(const q of g.shots)if(q.bad&&q.t>0&&blocked<4&&dist(q,p)<=r){
-    q.t=0;blocked++;flash(q,27,.23,'dust')
+ ({g,p,range,after,cue,burst})=>{
+  const screenState={blocked:0},r=144,expires=g.t+.55;
+  cue(p,'shield',r,.55,{host:p,screenState});
+  function screen(){
+   if(g.t>=expires)return;
+   for(const q of g.shots)if(q.bad&&q.t>0&&screenState.blocked<4&&dist(q,p)<=r){
+    q.t=0;screenState.blocked++;cue(q,'block',27,.25,{i:screenState.blocked},p)
    }
+   // Keep the barrier attached until its visible collapse, including late shots.
+   if(screenState.blocked<4)after(.025,screen)
   }
-  screen(0);burst(p,range,89,7);
-  after(.19,()=>screen(1));after(.38,()=>screen(2));
-  after(.55,()=>burst(p,range,99+blocked*24,7,172))
+  screen();burst(p,range,89,7);
+  after(.55,()=>burst(p,range,99+screenState.blocked*24,7,172,{blocked:screenState.blocked}))
  });
  recipe('律灵','butterfly','逐梦蝶','梦蝶锁住两名敌人。短暂延迟后，引爆期间受到的部分伤害，至多追加 84 点基础威力。','ghost','#d89fff',3,1.67,510,
- ({g,target,pos,after,line,flash,hit})=>{
+ ({g,target,pos,after,cue,hit})=>{
   const other=g.closest(target,248,[target.uid]);
   for(const e of [target,other])if(e){
    const hp=e.hp;
-   if(other&&e===target)line(e,other,.62);
-   for(const side of [-1,1])flash(offset(e,-.8,29*side),39,.62);
+   cue(e,'dream',39,.62,{host:e,partner:e===target?other:null,hp});
    hit(e,75,3,true);
    after(.61,()=>{
     if(e.hp<=0)return;
-    line(pos,e,.25,'bolt');flash(e,57,.28,'dust');
+    cue(e,'wake',57,.39,{bonus:min(84,(hp-e.hp)*.42)});
     hit(e,93+min(84,(hp-e.hp)*.42),3,true)
    })
   }
  });
  recipe('灵灵','parade','百鬼夜行','召来三列灵兽穿行。中列连冲三次，每轮交替突袭左右两翼。','egg','#a4e9fd',11,2.12,468,
- ({pos,a,after,cut,flash})=>{
+ ({pos,a,after,cut,cue})=>{
   function charge(i){
    for(const lane of [0,i%2?-1:1]){
     const q=offset(pos,a+pi/2,104*lane);
     const u=offset(q,a,-205),v=offset(q,a,172);
-    flash(u,58,.36,'dust');flash(v,49,.37);
+    cue(u,'charge',37,.39,{i,lane},v);
     cut(u,v,37,86,3,true)
    }
   }

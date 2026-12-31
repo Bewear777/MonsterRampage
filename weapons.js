@@ -76,6 +76,9 @@ const Weapons=(()=>{
   if(g.view!=='shop'||!g.weapons[i])return false;
   g.gold+=value(g,i);g.weapons.splice(i,1);return true
  }
+ // Only the renderer consumes these records. Kernel tests, saves and the
+ // legacy ruleset work without the optional effects module.
+ const emit=(g,...args)=>{if(typeof WeaponFX!=='undefined')WeaponFX.emit(g,...args)};
  function discharge(g,set,n,p,e,a){
   // These extras do not advance the counter or recurse into other sets.
   const gear=g.weapons.filter(o=>book[o.id].set===set);
@@ -84,22 +87,33 @@ const Weapons=(()=>{
   g.pop(e,sets[set].name,color,14);
   if(set===0){
    g.aura(e,78,power,12,.1,.22);
-   if(n===3)for(const side of [-1,1])g.aura(offset(e,a+side*pi/2,96),79,power*.68,12,.1,.45)
+   emit(g,'forge',e,.68,{r:78,delay:.22});
+   if(n===3)for(const side of [-1,1]){
+    const point=offset(e,a+side*pi/2,96);
+    g.aura(point,79,power*.68,12,.1,.45);
+    emit(g,'forge',point,.91,{r:79,delay:.45})
+   }
   }else if(set===1){
+   emit(g,'tide',e,n===3?.73:.46,{r:112,full:n===3});
    g.blast(e,112,power,color,8);
    if(n!==3)return;
    for(const q of g.en)if(!q.boss&&q.hp>0&&dist(e,q)<112+q.r)q.freeze=max(q.freeze||0,.7);
    let left=3;
    for(const q of g.shots)if(q.bad&&q.t>0&&dist(e,q)<112){
-    q.t=0;g.fxAt(q,color,22,.26,'dust');if(!--left)break
+    q.t=0;emit(g,'break',q,.28,{r:22});if(!--left)break
    }
   }else{
    for(const side of [-1,1]){
     const origin=offset(p,a+side*pi/2,73);
     origin.x=clamp(origin.x,X,W-X);origin.y=clamp(origin.y,Y,H-Y);
-    g.fire(origin,angle(origin,e),power*.68,9,{seek:true,skillTint:color,sting:true,v:520})
+    const dir=angle(origin,e);
+    emit(g,'gate',origin,.38,{r:34,a:dir});
+    g.fire(origin,dir,power*.68,9,{armId:9,armLv:n,seek:true,skillTint:color,sting:true,v:520})
    }
-   if(n===3)g.aura(e,104,power*.35,14,1.28)
+   if(n===3){
+    g.aura(e,104,power*.35,14,1.28);
+    emit(g,'orbit',e,1.28,{r:104})
+   }
   }
  }
  function update(g,dt){
@@ -111,14 +125,16 @@ const Weapons=(()=>{
    const reach=d.range*(melee&&g.has(20)?1.25:1),e=g.closest(p,reach);if(!e)continue;
    const a=angle(p,e),s=stats(o),power=s.power*(melee&&g.has(20)?1.45:1);
    o.cd=s.cd;g.attackPose(4+i,d.kind,a);
+   emit(g,'strike',p,[.27,.31,.23,.32,.44,.27,.33,.29,.25][o.id],{id:o.id,lv:o.star,i,a,r:melee?reach:78});
    const shoot=(from,dir,opt)=>{
+    opt.armId=o.id;opt.armLv=o.star;
     if(g.has(47))for(const sign of [-1,1])g.fire(from,dir+sign*.065,power*.8,d.kind,opt);
     else g.fire(from,dir,power,d.kind,opt)
    };
    switch(o.id){
     case 0:shoot(p,a,{seek:true,blast:62,v:430,skillTint:'#ffb36b'});break;
     case 1:
-     g.fxAt(p,'#ff9642',reach,.26,'fan',e);
+     if(typeof WeaponFX==='undefined')g.fxAt(p,'#ff9642',reach,.26,'fan',e);
      for(const q of g.en)if(q.hp>0&&dist(q,p)<=reach+q.r&&cos(angle(p,q)-a)>.32)g.hit(q,power,0);
      break;
     case 2:shoot(p,a,{pierce:2,sting:true,v:620,skillTint:'#ff8a35'});break;
@@ -131,7 +147,20 @@ const Weapons=(()=>{
       shoot(start,angle(start,e),{v:535,leaf:true,skillTint:'#dbb2ff'})
      }
      break;
-    case 7:g.chain(p,3,power);break;
+    case 7:{
+     // Re-skin exactly the visited segments. No additional targeting rolls.
+     const first=g.fx.length;
+     g.chain(p,3,power);
+     let start=p;
+     for(let j=first;j<g.fx.length;j++){
+      const f=g.fx[j];
+      if(f.k==='bolt'&&f.c==='#91fbff'&&f.x===start.x&&f.y===start.y){
+       f.armFX='arc';f.lv=o.star;f.first=start===p;f.i=i;
+       start=f.to
+      }
+     }
+     break
+    }
     case 8:shoot(p,a,{bounce:2,v:475,skillTint:'#ffc56d'});break
    }
    const n=count(g,d.set);

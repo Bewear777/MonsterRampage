@@ -9,10 +9,12 @@ const organBadge=i=>'<i class="emblem organ"><img src="'+organArt(i)+'" alt=""><
 const coin=n=>'<span class="money">'+ico('coin')+n+'</span>',badge=(k,c='#ec8d26')=>'<i class="emblem" style="background:linear-gradient(145deg,'+c+',color-mix(in srgb,'+c+' 78%,#341935))">'+ico(k)+'</i>',chip=(s,c='')=>'<span class="chip '+c+'">'+s+'</span>';
 const star=n=>'<span class="stars">'+'★'.repeat(n)+'</span>',actions=(...s)=>'<div class="actions">'+s.join('')+'</div>';
 const storage='chompevo-v1';
-let profile={who:5,mode:0,runRaid:null,runLoop:null,loopBest:[0,0,0],raidBest:0,raidWins:0,hunted:[],marks:[],rushRecord:0,diff:1,audio:true,autoSkill:false,filmMotion:true,effects:80,shake:1,trail:-1,book:[],ev:[],unlocked:[],best:0,wins:0,run:null},disk=true;
+let profile={who:5,mode:0,runRaid:null,runLoop:null,loopBest:[0,0,0],raidBest:0,raidWins:0,hunted:[],marks:[],rushRecord:0,diff:1,audio:true,autoSkill:false,filmMotion:true,quality:1,calmFx:false,effects:80,shake:1,trail:-1,book:[],ev:[],unlocked:[],best:0,wins:0,run:null},disk=true;
 try{Object.assign(profile,JSON.parse(localStorage.getItem(storage)||'{}'))}catch{disk=false}
 profile.autoSkill=profile.autoSkill===true;
 profile.filmMotion=profile.filmMotion!==false;
+profile.calmFx=profile.calmFx===true;
+if(![0,1,2].includes(profile.quality))profile.quality=1;
 if(!Number.isInteger(profile.who)||!beasts[profile.who])profile.who=5;
 if(!Number.isFinite(profile.effects))profile.effects=80;
 profile.effects=clamp(Math.round(profile.effects),0,100);
@@ -88,10 +90,13 @@ function settings(){
  activeModal='settings';let options=['默认','金色','星光','翡翠'].map((s,i)=>btn('trail:'+(i-1),s,profile.trail===i-1?'on':'',i>0&&!profile.unlocked.includes(i-1))).join('');
  const sliders='<label for="effectsVolume">打击与音效 <output id="effectsValue">'+profile.effects+'%</output></label>'+
  '<input type="range" id="effectsVolume" min="0" max="100" step="5" value="'+profile.effects+'" aria-label="打击与音效音量">';
+ const quality='<span class="seg qualityChoice">'+['精简','标准','华丽'].map((label,i)=>btn('quality:'+i,label,i===profile.quality?'on':'')).join('')+'</span>';
  const motion='<span class="seg kickChoice">'+['关闭','轻微','标准'].map((label,i)=>btn('shake:'+i,label,i===profile.shake?'on':'')).join('')+'</span>';
  sheet('游戏设置','',list(lineIcon(badge('sound','#269a8b'),'音乐与音效',btn('audio',profile.audio?'已开启':'已关闭','btn alt'))+
  lineIcon(badge('claw','#d97a32'),'音效音量',sliders)+
  lineIcon(badge('burst','#ca6156'),'震屏'+(matchMedia('(prefers-reduced-motion: reduce)').matches?' · 系统已减弱动态效果':''),motion)+
+ lineIcon(badge('star','#9058c9'),'战斗特效',quality)+
+ lineIcon(badge('wing','#33899d'),'减少动态 · 保留预警',optionSwitch('calmFx','减弱动态'))+
  lineIcon(badge('fullscreen','#3b9abb'),'显示模式',btn('full',gameScreen.full?'退出全屏':'横屏全屏','btn alt'))+
  lineIcon(badge('bolt','#d7922b'),'战斗辅助',optionSwitch('autoSkill','自动大招'))+
  lineIcon(badge('dna','#5885d4'),'进化镜头',optionSwitch('filmMotion','动态特写'))+
@@ -109,16 +114,18 @@ document.addEventListener('change',event=>{
  save();awake();sound('melee')
 });
 document.addEventListener('click',event=>{
- const chosen=event.target.closest('.kickChoice button');
+ const chosen=event.target.closest('.kickChoice button,.qualityChoice button');
  if(!chosen)return;
- profile.shake=Number(chosen.dataset.do.split(':')[1]);save();
+ const pref=chosen.closest('.kickChoice')?'shake':'quality';profile[pref]=Number(chosen.dataset.do.split(':')[1]);save();
  for(const node of chosen.parentNode.children)node.classList.toggle('on',node===chosen)
 });
 function guide(idx=0){
  activeModal='book';tabIndex=idx;let tabs=['玩法','技能','基因','融合','首领','收藏','武器'],intro=['最佳波次 '+profile.best+' / 20　·　通关 '+profile.wins+' 次','每个角色 10 项可选技能；每局最多 4 槽、4 级。','已发现 '+profile.book.length+' / '+genes.length+'　·　普通可叠加，高阶独立生效','两项满级原始技能合成一项新技能，成品不可再融合。','击败首领 '+profile.hunted.length+' / 8　·　战斗超过 60 秒首领狂暴。','已进化 '+profile.ev.length+' / '+beasts.length*3+'　·　已通关 '+profile.marks.length+' / '+beasts.length+' 只怪兽','3 个武器位 · 同系装备 2 件、3 件分别解锁效果'];
  let header='<div class="tabs">'+tabs.map((s,i)=>btn('book:'+i,s,idx===i?'on':'')).join('')+'</div>',body='';
  if(!idx)body=[
- ['paw','怪兽大暴走 3.1 · 构筑版','左半屏拖动摇杆移动，右手点冲刺或专属技，靠近敌人自动攻击。点全屏或开始游戏会尝试横屏。系统不支持时，横过手机就能操作旋转后的画面。电脑用 WASD 或方向键移动，空格或 Shift 冲刺，E 或 J 释放专属技，Esc 或 P 暂停。'],
+ ['paw','怪兽大暴走 3.2 · 战斗表现版','左半屏拖动摇杆移动，右手点冲刺或专属技，靠近敌人自动攻击。点全屏或开始游戏会尝试横屏。系统不支持时，横过手机就能操作旋转后的画面。电脑用 WASD 或方向键移动，空格或 Shift 冲刺，E 或 J 释放专属技，Esc 或 P 暂停。'],
+ ['dash','闪避蓄能','装备同系两件武器后，完美闪避会点亮三格菱晶。下一次同系武器攻击立刻触发套装效果。平时同系武器每攻击四次也能触发。'],
+ ['shield','打断与破甲','精英蓄力时会亮出三道红线。冲刺穿过它可打断齐射并使它短暂眩晕。首领半血后亮起金甲，冲刺穿过首领可提前破甲。'],
  ['bolt','自动大招','在选角页或暂停设置中开启自动大招。专属技冷却完毕，有活着的敌人进入有效范围就会施放。随时可以手动抢先释放。橙色本能条满时的暴走仍会独立触发。'],
  ['star','野外奇遇','靠近宝箱、糖心、金币和星火即可拾取。星火让伤害提高 24%，持续 8 秒。站在泉眼、孵化巢或挑战旗旁，松开摇杆等待蓄力。限时击败标记精英可得赏金。'],
  ['bolt','双星引线 · 第 2 波起','靠近金星，6 秒内赶到蓝星。连线放电并获得 4 金，击中至少 2 个敌人另得星火。'],
@@ -270,7 +277,7 @@ function shop(g){
   gear+'<div class="cards '+(arms?'weaponStock':'skillChoices')+'">'+cards+'</div>'+(arms?setProgress(g):'')+mod,
   actions(btn('status','查看构筑','btn alt'),arms?btn('book:6','套装图鉴','btn alt'):'',
     btn('next',(g.rush?'迎战'+bossNames[g.order[g.round+1]]:(g.wave+1)%5===0?'选择首领':'进入第 '+(g.wave+1)+' 波'),'primary')),
-  'wide shop outfitter','',top+'<div class="shopHint">'+(arms?'点武器查看升级与出售 · 同系 2 / 3 件激活套装':'点击已学技能查看效果 · 四槽满后换技须先遗忘')+'</div>')
+  'wide shop outfitter','',top+'<div class="shopHint">'+(arms?'点武器查看升级与出售 · 同系 2 / 3 件激活套装，完美闪避蓄能':'点击已学技能查看效果 · 四槽满后换技须先遗忘')+'</div>')
 }
 function display(v){
  let g=game;cancelAnimationFrame(anim);resetInput();hideSheet();activeModal=v;seq++;lastView=v;

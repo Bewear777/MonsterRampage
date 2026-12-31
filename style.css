@@ -848,3 +848,20 @@ body.touch .action b{font-size:.87em}
  .skillSheet .lootHead .look{width:3.05em}
  .skillChoices .card{padding:.29em .42em;min-height:4em}
 }
+
+/* Reserve a separate text baseline under each charge icon. */
+#hud .gear.skillHud{gap:clamp(12px,2.95cqw,32px);bottom:calc(var(--safe-b) + clamp(19px,4.65cqh,29px))}
+#hud .skillHudSlot{width:clamp(27px,8cqh,43px);height:clamp(27px,8cqh,43px);margin:0;box-shadow:0 2px 3px #10272a55;border-color:var(--ink,#ffe3a2);background:#19353ddb;color:var(--ink,#ffebbf)}
+#hud .skillHudSlot svg{width:72%;height:72%;filter:drop-shadow(0 1px 1px #213b44)}
+#hud .skillHudSlot i{background:#14162968;border-top:1px solid #fff7}
+#hud .skillHudSlot b{position:absolute;right:-5px;top:-4px;z-index:2;border-radius:50%;min-width:1.4em;line-height:1.35;background:#ffecac;color:#523313;font-size:clamp(9px,2.2cqh,13px);box-shadow:0 0 0 1px #582f21}
+#hud .skillHudSlot.empty b{position:static;background:none;box-shadow:none;color:white}
+#hud .skillHudSlot.advanced b{background:#e4a7ff;color:#51215f}
+#hud .skillHudSlot small{bottom:auto;top:calc(100% + 1px);background:#142931d4;border-radius:4px;padding:1px 3px;line-height:1.18;font-size:clamp(9px,min(1.06cqw,2.6cqh),12px);font-weight:750;color:#fff8d6}
+#hud .skillHudSlot.advanced small{background:#381d4bf5;color:#ffe5ff}
+#hud .helpbar{left:calc(2% + var(--safe-l));transform:none}
+@container stage (max-width:1150px){#hud .helpbar{display:none}}
+@container stage (max-width:730px) or (max-height:295px){
+ #hud .skillHudSlot small{display:none}
+ #hud .gear.skillHud{gap:10px;bottom:calc(var(--safe-b) + 3%)}
+}
