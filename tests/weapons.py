@@ -25,7 +25,7 @@ with sync_playwright() as pw:
         if out:
             p.screenshot(path=str(Path(out)/('weapons-'+key+'.png')))
     p.goto(url)
-    assert '3.2' in p.title(),p.title()
+    assert '3.3' in p.title(),p.title()
     # All renderer measurements use manual frames, including on slow software
     # GL. Stop the loop synchronously after the real touch click handler.
     stop_loop="""document.addEventListener('click',()=>cancelAnimationFrame(anim))"""
@@ -34,40 +34,54 @@ with sync_playwright() as pw:
     p.wait_for_function("game?.view==='play'")
     mode=p.evaluate("""()=>{cancelAnimationFrame(anim);return paint.mode()}""")
     assert mode==('兼容' if os.getenv('NO_WEBGL') else '3D'),mode
-    # Freeze only the fixture setup. Every purchase uses an actual touch.
-    p.evaluate("""()=>{game.gold=120;game.rollShop();game.go('shop')}""")
-    assert p.locator('.weaponStock .weaponCard').count()==3
+    # Real touch decisions. Only shorten fixture boss fights, never fake the
+    # reward: damage passes through actual hit/update and wave settlement.
+    assert p.evaluate('game.weapons.length===1&&game.weapons[0].star===1')
+    starter=p.evaluate('game.weapons.map(o=>[o.id,o.star])')
     skill_ids=p.evaluate('game.org.map(o=>o.skill)')
-    tap('weaponBuy:0')
-    assert p.evaluate('game.weapons.length===2&&game.gold===110')
-    assert '2/3' in p.locator('.setLine.active').inner_text()
-    tap('roll')
-    tap('weaponBuy:0')
-    assert '3/3' in p.locator('.setLine.active').inner_text()
-    assert p.locator('.weaponCard:disabled').count()==3
-    tap('weaponUp:1')
-    tap('weaponInfo:1')
-    tap('weaponUp:1')
-    tap('weaponUp:1')
-    assert p.locator('[data-do="weaponUp:1"]').is_disabled()
-    assert p.evaluate('game.weapons[1].star===4&&game.gold===58')
-    capture('shop')
-    tap('shopTab:1')
-    assert p.evaluate('game.org.map(o=>o.skill)')==skill_ids
-    tap('shopTab:0')
-    before=p.evaluate('[game.weapons,game.gold,game.armory]')
+    def defeat(wave):
+        p.evaluate(f"""()=>{{cancelAnimationFrame(anim);game.wave={wave};game.xp=0;game.start();cancelAnimationFrame(anim);game.en=[game.boss];game.spawnDelay=100;game.t=20;game.boss.hp=1;game.boss.guard=0;game.p.ifr=9;game.hit(game.boss,200,7);game.update(.02,{{x:0,y:0}})}}""")
+        assert p.evaluate("game.view==='weaponLoot'")
+        assert p.get_by_text('首领掉落武器！',exact=True).is_visible()
+        assert p.locator('.lootReveal .lootQuality').is_visible()
+    def settle():
+        p.wait_for_function("game?.view==='boss'")
+        tap('select:0')
+        p.wait_for_function("game?.view==='shop'")
+    defeat(5)
+    loot=p.evaluate('[game.weaponLoot.id,game.weaponLoot.star,game.gold]')
+    capture('loot')
     p.set_viewport_size({'width':390,'height':844})
-    p.reload()
-    p.evaluate(stop_loop)
-    tap('resumeRun')
-    p.wait_for_function("game?.view==='shop'")
-    assert p.evaluate('[game.weapons.map(o=>[o.id,o.star]),game.gold,game.armory]')==[
-        [[o['id'],o['star']] for o in before[0]],before[1],before[2]]
-    capture('rotated')
-    tap('weaponInfo:1')
-    tap('weaponSell:1')
-    assert p.evaluate('game.weapons.length===2&&game.gold===82')
-    assert '2/3' in p.locator('.setLine.active').inner_text()
+    p.reload();p.evaluate(stop_loop);tap('resumeRun')
+    assert p.evaluate('[game.weaponLoot.id,game.weaponLoot.star,game.gold]')==loot
+    tap('lootEquip');settle()
+    assert p.evaluate('game.weapons.map(o=>[o.id,o.star])')==starter+[loot[:2]]
+    assert p.evaluate('game.gold')==loot[2]
+    assert p.locator('[data-do^=weaponUp], [data-do^=weaponBuy]').count()==0
+    defeat(10)
+    capture('loot-rotated')
+    tap('lootEquip');settle()
+    assert p.evaluate('game.weapons.length===3')
+    defeat(15)
+    new_loot=p.evaluate('[game.weaponLoot.id,game.weaponLoot.star]')
+    gold=p.evaluate('game.gold');sale=p.evaluate('Weapons.value(game,1)')
+    assert p.locator('[data-do^=lootReplace]').count()==3
+    capture('replace')
+    tap('lootReplace:1');settle()
+    assert p.evaluate('game.gold')==gold+sale
+    assert p.evaluate('[game.weapons[1].id,game.weapons[1].star]')==new_loot
+    before=p.evaluate('[game.weapons.map(o=>[o.id,o.star]),game.gold]')
+    p.reload();p.evaluate(stop_loop);tap('resumeRun')
+    assert p.evaluate('[game.weapons.map(o=>[o.id,o.star]),game.gold]')==before
+    assert p.evaluate('game.weaponLoot===null')
+    capture('shop')
+    price=p.evaluate('Weapons.value(game,1)')
+    tap('weaponInfo:1');tap('weaponSell:1')
+    assert p.evaluate('game.weapons.length===2')
+    assert p.evaluate('game.gold')==before[1]+price
+    assert p.evaluate('game.org.map(o=>o.skill)')==skill_ids
+    assert p.locator('[data-do^=weaponUp], [data-do^=weaponBuy]').count()==0
+    tap('shopTab:1');assert p.locator('.skillChoices .card').count()>0
     tap('next')
     p.wait_for_function("game.view==='play'")
     p.evaluate("cancelAnimationFrame(anim)")
@@ -95,21 +109,21 @@ with sync_playwright() as pw:
         return n
       }
       const changes=[];
-      for(let i=0;i<9;i++){
+      for(let i=0;i<Weapons.book.length;i++){
         if(i%3===0)g.weapons=[];
         const bare=frame();
         g.weapons.push({id:i,star:4,cd:0});
         const full=frame();changes.push(diff(full,bare));
       }
       for(const d of Weapons.book){
-        g.weapons=[{id:d.id,star:4,cd:0}];g.en=[];
+        g.weapons=[{id:d.id,star:4,cd:0}];g.en=[];g.shots=[];g.fx=[];g.circles=[];
         g.spawn(5,false,g.p.x+80,g.p.y);
-        Weapons.update(g,.02);g.t+=.12;frame()
+        Weapons.update(g,.02);g.t+=.12;frame(); for(let j=0;j<15;j++)g.update(.02,{x:0,y:0});frame()
       }
       return {mode:paint.mode(),changes}
     }""")
     assert result['mode']==mode,result
     assert min(result['changes'])>48,result
     assert not errors,errors[:4]
-    print('PASS 844×390 + rotated 390×844 shop touch, buy/roll/upgrade/slot limit, 2/3 & 3/3 sets, save reload, sale, next wave and all weapon models',result)
+    print('PASS 844×390 + rotated 390×844 shop touch, boss loot, pending save, equip, full replacement, sale, checkpoint, skill shop and 18 weapon models',result)
     browser.close()

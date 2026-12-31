@@ -196,7 +196,7 @@ class Run{
  if(this.pet>=0)this.ally(this.pet,999,20+this.pet,1+(this.petLv-1)*.52);
  for(let i=0;i<Number(this.has(10))+Number(this.has(15))+Number(this.has(16))+(this.graft(2)?2:0);i++)this.ally(this.graft(2)?4:this.who,999,3,.83);
  if(this.has(12)){this.ally(this.who,12);this.ally(this.who,12)}
- this.queue=[];this.go('play');this.sound('begin');this.notice(this.grade?bossNames[this.foe]+' 来袭！':(this.mod>=0?anomalies[this.mod][0]:worlds[this.bossId])+'  ·  '+this.scene)
+ this.queue=[];this.go('play');this.sound('begin');this.notice((this.grade?bossNames[this.foe]+' 来袭！':(this.mod>=0?anomalies[this.mod][0]:worlds[this.bossId])+'  ·  '+this.scene)+(this.skillSystem&&this.weapons.length&&(this.rush?this.round===0:this.wave===1)?' · 起始武器 '+Weapons.book[this.weapons[0].id].name:''))
  }
  // Sample the playable annulus even from a corner. Avoid the old
  // opposite-edge fallback and its multi-second empty pursuit.
@@ -816,7 +816,7 @@ class Run{
  q.seen.push(e.uid);
  if(q.armId!=null&&typeof WeaponFX!=='undefined')WeaponFX.hit(this,q,e);
  if(q.blast){if(q.heroFX&&typeof HeroFX!=='undefined')HeroFX.impact(this,q,e);if(q.ally){this.fxAt(e,inkFx[q.k],q.blast);for(let j of this.en)if(dist(j,e)<=q.blast+j.r)this.hit(j,q.d,q.k,true)}else this.blast(e,q.blast,q.d,inkFx[q.k],q.k);q.t=0;break}
- this.hit(e,q.d,q.k,q.ally);this.fxAt(q,inkFx[q.k],14,.17,'dust');
+ this.hit(e,q.d,q.k,q.ally);if(q.armBurst)this.blast(e,q.armBurst,q.d*.36,'#dfbcff',q.k);this.fxAt(q,inkFx[q.k],14,.17,'dust');
  if(q.moon){q.moon=false;this.chain(e,1+this.phase,17)}
  if(q.k===4&&!q.ally&&!q.leaf&&q.bounce>0&&this.own(4)&&this.own(7)&&this.t>=this.nextConduit){
   const target=this.closest(e,227,[e.uid]);
@@ -884,12 +884,19 @@ class Run{
  else if(this.grade&&!last)this.queue.push(this.rush&&this.round%2===0?'gene':'prism');else if(this.wave%2===0&&!last)this.queue.push('gene');
  if(this.endless&&this.grade&&this.wave>=20)this.queue.push('anomaly');
  if(this.rush?[0,3,5].includes(this.round):[3,7,12,17].includes(this.wave)||this.heat>0&&this.wave%5===2)this.queue.push('road');
- this.queue.push(last?'win':'shop');this.advance()
+ this.queue.push(last?'win':'shop');
+ // Only a defeated boss drops an actual weapon, including final bosses.
+ if(this.skillSystem&&this.grade&&this.boss?.hp<=0){Weapons.drop(this);this.queue.unshift('weaponLoot')}
+ this.advance()
  }
  advance(){
  let next=this.queue.shift()||'play';
  if(next==='launch'){this.start();return}
  if(next==='win'){this.finish(true);return}
+ if(next==='weaponLoot'){
+  if(!this.weaponLoot){this.advance();return}
+  this.bridge.save('loot');this.go('weaponLoot');return
+ }
  this.opts=[];this.pending=-1;
  if(this.skillSystem&&['grow','gene','prism'].includes(next)){
   this.learnContext='level';this.draftSource=next;this.free=1;
@@ -992,7 +999,7 @@ class Run{
  this.advance()
  }
  get fee(){return this.has(50)?1:2}
- rollShop(){if(this.skillSystem){this.bag=Skills.rollShop(this);if(this.weapons)Weapons.roll(this);return}let pool=ids(15),a=this.org.filter(v=>v.star===1);if(a.length&&rand()<.61)pool.push(...a.map(v=>v.id),...a.map(v=>v.id));
+ rollShop(){if(this.skillSystem){this.bag=Skills.rollShop(this);return}let pool=ids(15),a=this.org.filter(v=>v.star===1);if(a.length&&rand()<.61)pool.push(...a.map(v=>v.id),...a.map(v=>v.id));
  let opt=drawN(pool,3).map((id,i)=>({id,star:i===2&&this.wave>5&&rand()<.47?2:1}));
  if(this.heat>0){
  let target=choice(this.org.filter(o=>o.star<4));if(target&&rand()<.7)opt[0]={id:target.id,star:target.star};
@@ -1047,8 +1054,8 @@ class Run{
   this.p.r=this.has(34)?23:19
  }
  checkpoint(shop){
- let out={};for(let k of ['who','diff','wave','endless','mod','cleared','rush','round','order','foes','finds','level','xp','gold','kills','sec','p','org','gen','grafts','weapons','armory','shopTab','mutations','prismCredits','route','phase','pet','petLv','extra','trial','quest','pays','bag','discovery','wkills'])out[k]=this[k];
- return {...out,...(this.skillSystem?{skillSchema:2}:{}),stage:shop?'shop':'entry'}
+ let out={};for(let k of ['who','diff','wave','endless','mod','cleared','rush','round','order','foes','finds','level','xp','gold','kills','sec','p','org','gen','grafts','weapons','armory','weaponLoot','shopTab','mutations','prismCredits','route','phase','pet','petLv','extra','trial','quest','pays','bag','discovery','wkills'])out[k]=this[k];
+ return {...out,...(this.skillSystem?{skillSchema:2}:{}),stage:typeof shop==='string'&&['loot','rewards'].includes(shop)?shop:shop?'shop':'entry',...(shop==='loot'||shop==='rewards'?{queue:this.queue.slice()}:{})}
  }
 }
 if(typeof module!=='undefined')module.exports=Run

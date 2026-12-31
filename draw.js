@@ -274,7 +274,7 @@ function drawEntity(g,a,id,r,role=0){
  else if(b0.slot>=0){
   let age=t-(g.pulses[b0.slot]??-1),kick=age<.24?sin(pi*age/.24):0;
   const id=b0.weapon?g.weapons[b0.slot-4].id:g.org[b0.slot].id;
-  const close=b0.weapon?id===1||id===4:id===5||id===6||id===10;
+  const close=b0.weapon?Weapons.melee(id):id===5||id===6||id===10;
   b.rotation.x=b0.x+kick*(close?-.64:.32);
   b.rotation.z=b0.z+kick*b0.s*(close?.45:-.13);
   b.position.z=b0.base.z+kick*(close?.24:-.12);

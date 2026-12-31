@@ -3,10 +3,12 @@
 // projects mounts and paints short-lived records attached to those events.
 const WeaponFX=(()=>{
  const {PI,cos,sin,min,max,abs,hypot,atan2}=Math,TAU=PI*2;
- const ranks=['','#ffc983','#91ffff','#ffdf4a','#ff8bd6'];
+ const ranks=['','#c8d1df','#65cbff','#d995ff','#ffda68'];
  const ink='#321e40',ivory='#fff9d2',hot='#ff672a',sun='#ffda50',ice='#6bfaff',blue='#207cc8',mist='#eaffff',plum='#9555ee',rose='#ffafff';
  const families=[[hot,sun,ivory],[blue,ice,mist],[plum,rose,ivory]];
- const muzzle=[[.135,.38,.35],[0,.31,.19],[0,.56,.17],[0,.62,.15],[0,.22,.21],[0,0,.14],[0,.44,.12],[0,.35,.19],[0,0,.1]];
+ const muzzle=[[.135,.38,.35],[0,.31,.19],[0,.56,.17],[0,.62,.15],[0,.22,.21],[0,0,.14],[0,.44,.12],[0,.35,.19],[0,0,.1],[0,.75,.17],[0,.47,.18],[0,.56,.15],[.38,.52,.13],[0,.53,.17],[0,.29,.28],[0,.78,.19],[0,.1,.24],[0,.70,.18]];
+ const archetypes=[0,1,2,3,4,5,6,7,8,2,0,7,1,2,3,4,8,3];
+ const family=id=>families[id===18?2:Math.floor((id%9)/3)];
  const mounts=new WeakMap();
  function mount(g,i){
   let row=mounts.get(g);
@@ -24,7 +26,7 @@ const WeaponFX=(()=>{
   emit(g,'hit',e,id===0?.343:.217,{id,r:q.blast||26,a:q.theta,lv:q.armLv})
  }
  function poseData(g,i,quality){
-  const o=g.weapons[i],id=o.id,age=g.t-(g.pulses?.[4+i]??-1);
+  const o=g.weapons[i],id=archetypes[o.id],age=g.t-(g.pulses?.[4+i]??-1);
   const u=max(0,min(1,age/[.31,.35,.22,.34,.4,.37,.27,.33,.32][id]));
   const kick=sin(PI*(1-(1-u)**2)),follow=sin(PI*u);
   const pull=o.cd>0&&o.cd<.23&&g.en.length?1-o.cd/.23:0;
@@ -127,10 +129,10 @@ const WeaponFX=(()=>{
  }
  function shot(c,q,quality=1){
   const id=q.armId;
-  if(q.bad||id==null||id===1||id===4||id===7||id<0||id>9)return false;
+  if(q.bad||id==null||[1,4,7,11,12,14,15].includes(id)||id<0||id>18)return false;
   const lv=q.armLv||1,k=.84+.066*lv,speed=quality?1:.16;
   c.save();c.translate(q.x,q.y);c.rotate(q.theta);c.scale(k,k);c.lineJoin='round';
-  const [base,line,tip]=families[id<3?0:id<6?1:2];
+  const [base,line,tip]=family(id);
   if(quality)trail(c,(id===2?72:31)+lv*4+quality*6,id===0?10:6,base,line);
   switch(id){
    case 0:
@@ -159,7 +161,21 @@ const WeaponFX=(()=>{
     c.beginPath();c.moveTo(-5,-16);c.quadraticCurveTo(17,0,-5,16);fill(c,null,ivory,2.2);
     shard(c,6,3.1,9,ivory,plum);break;
    case 8:c.rotate(q.t*speed*17);wheel(c,5,false);break;
-   case 9:
+   case 9: // flaming sword wave
+    arcBlade(c,22,-1.2,1.2,8,hot,sun);
+    arcBlade(c,20,-1.05,1.05,3,ivory,sun);break;
+   case 10: // twin tracer
+    poly(c,[-24,-2,2,-5,13,0,2,5,-24,2],sun,hot,1.8);
+    oval(c,5,0,4.5,2.9,ivory);break;
+   case 13: // ice feather
+    shard(c,3,5.7,17,mist,blue);
+    for(const side of [-1,1])poly(c,[-7,0,-17,side*7,-18,0],ice,mist,1);break;
+   case 16: // star dust
+    star(c,0,0,9,5,rose,plum,2);star(c,0,0,5,5,ivory);break;
+   case 17: // comet spear
+    poly(c,[-34,-2,-11,-7,10,-6,22,0,10,6,-11,7,-34,2],plum,rose,1.8);
+    shard(c,9,4,11,ivory,rose);break;
+   case 18:
     star(c,0,0,14,4,sun,plum,2.3);
     star(c,0,0,8,4,tip);
     if(quality)star(c,-19,0,4,4,rose);break
@@ -171,9 +187,9 @@ const WeaponFX=(()=>{
  // without an enemy in range, and no extra input or artificial delay.
  function charge(c,g,i,m,o,quality){
   if(!quality||!m.pull)return;
-  const id=o.id,melee=id===1||id===4;
-  if(!g.closest(g.p,Weapons.book[id].range*(melee&&g.has(20)?1.25:1)))return;
-  const u=m.pull,[base,line,tip]=families[Math.floor(id/3)];
+  const id=archetypes[o.id],melee=Weapons.melee(o.id);
+  if(!g.closest(g.p,Weapons.book[o.id].range*(melee&&g.has(20)?1.25:1)))return;
+  const u=m.pull,[base,line,tip]=family(o.id);
   c.save();c.translate(m.x,m.y);c.globalAlpha=.24+u*.57;
   c.rotate(i===0?-.41:.41);
   if(id===0)oval(c,0,0,4+4*u,4+4*u,sun,ivory,1.9);
@@ -249,7 +265,16 @@ const WeaponFX=(()=>{
  function strike(c,g,e,u,quality){
   if(e.id===1)return cleave(c,e,u,quality);
   if(e.id===4)return breakers(c,e,u,quality);
-  const m=locate(g,e.i),id=e.id,[base,line,tip]=families[Math.floor(id/3)];
+  if(e.id===12||e.id===15){
+   const cold=e.id===12,h=1-(1-min(1,u*2.6))**2,R=e.r;
+   c.translate(e.x,e.y);c.rotate(e.a);
+   const start=cold?-1.65:-PI,end=cold?-1.65+3.3*h:PI;
+   arcBlade(c,R,start,end,quality?21:12,cold?'#37c6f3cb':'#a57affcb',cold?ice:rose);
+   arcBlade(c,R-3,start,end,5,ivory);
+   if(quality)for(let j=0;j<5;j++){c.save();c.rotate(start+(end-start)*(j+.5)/5);shard(c,R-18,4,15,cold?ice:rose,ivory);c.restore()}
+   return
+  }
+  const m=locate(g,e.i),id=archetypes[e.id],[base,line,tip]=family(e.id);
   c.translate(m.x,m.y);
   // The combat projectile still starts at the collision centre. Connect
   // the moving muzzle to the start of the actual trajectory for 90 ms.
@@ -310,7 +335,7 @@ const WeaponFX=(()=>{
   star(c,R,0,12,4,sun,plum);star(c,R,0,7,4,ivory)
  }
  function impact(c,e,u,quality){
-  const id=e.id,[base,line,tip]=families[id<3?0:id<6?1:2],h=1-(1-u)**3;
+  const id=e.id===18?8:archetypes[e.id],[base,line,tip]=family(e.id),h=1-(1-u)**3;
   c.translate(e.x,e.y);c.rotate(e.a);
   if(id===0){
    const r=e.r*(quality?.44+.56*h:1);

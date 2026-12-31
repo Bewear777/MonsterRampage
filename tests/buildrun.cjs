@@ -11,12 +11,6 @@ const choices={legacy:[0,2,1],evolve:[0],gate:[0,5,2,3],pet:[6,2,5],boss:[2,0,1]
 const value=i=>[29,47,61,67,69,38,54,34,56,44,48,25,31,52,40,28,33,7,2,9,36,21,0,4,22].includes(i)?100:i>=basicStart?75:48;
 const best=(arr,score)=>arr.map((v,i)=>[i,score(v,i)]).sort((a,b)=>b[1]-a[1])[0][0];
 function shop(g,report){
- // Fill the starter's set first. Only pay for still-legal cards, just like
- // the UI, and use permanent weapon upgrades when the skill budget allows.
- for(const [i,c] of g.armory.entries()){
-  if(Weapons.book[c.id].set!==Weapons.book[g.weapons[0].id].set)continue;
-  if(Weapons.buy(g,i)){report.bought++;g.shopUpdate()}
- }
  const available=c=>c.skill!==undefined&&(
   c.slot===undefined?g.org.length<4&&Skills.available(g).some(d=>d.key===c.skill)
   :g.org[c.slot]?.skill===c.skill&&g.org[c.slot].star<4
@@ -28,15 +22,19 @@ function shop(g,report){
   if(c.sold||c.cost>g.gold||c.skill!==undefined&&!available(c)||c.id===15&&g.p.hp>=g.maxhp-20)break;
   g.buy(i);assert(c.sold)
  }
- for(let n=0;n<9;n++){
-  const i=best(g.weapons,w=>-w.star);
-  if(!Weapons.upgrade(g,i))break;
-  report.upgraded++;g.shopUpdate()
- }
  g.next()
 }
 function select(g,report){
  if(g.view==='shop')return shop(g,report);
+ if(g.view==='weaponLoot'){
+  report.drops++;
+  if(g.weapons.length<3){assert(Weapons.claim(g));report.equipped++}
+  else{
+   const i=best(g.weapons,w=>-w.star);
+   if(g.weapons[i].star<=g.weaponLoot.star){assert(Weapons.claim(g,i));report.equipped++}
+   else assert(Weapons.claim(g,-1,true));
+  }return
+ }
  if(g.view==='skillLearn'){
   assert.equal(g.learnCards.length,4);report.drafts++;
   const i=best(g.learnCards,c=>{
@@ -88,7 +86,7 @@ function steer(g){
 function run(mode,diff,who,goal){
  seed=Number(process.env.SEED||7331);
  const g=new Run(who,diff,bridge);g.endless=mode===2;
- const report={who,mode,diff,drafts:0,skillPicks:0,genes:0,bought:0,upgraded:0,fusions:0,hitsTaken:0};
+ const report={who,mode,diff,drafts:0,skillPicks:0,genes:0,drops:0,equipped:0,fusions:0,hitsTaken:0};
  if(mode===1)g.beginRush();else g.start();
  let move=dirs[0],frames=0;
  for(let k=0;k<160000;k++){
@@ -109,6 +107,6 @@ function run(mode,diff,who,goal){
 for(const diff of process.env.STANDARD?[0,1]:[0]){
  const results=[0,1,2].map(mode=>run(mode,diff,Number(process.env.HERO||5),Number(process.env.GOAL||25)));
  if(!diff&&!process.env.SEED&&!process.env.HERO&&!process.env.GOAL){
-  for(const key of ['bought','upgraded','genes','skillPicks','fusions','basic'])assert(results.some(r=>r[key]>0),key)
+  for(const key of ['drops','equipped','genes','skillPicks','fusions','basic'])assert(results.some(r=>r[key]>0),key)
  }
 }

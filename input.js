@@ -116,12 +116,16 @@ function handle(cmd){
   if(a==='roll'){if(g.gold>=g.fee){g.gold-=g.fee;g.rollShop();g.shopUpdate()}return}
   if(a==='buy'){g.buy(i);return}
   if(a==='weaponInfo'&&g.weapons[i]){weaponDetail(g,i);return}
-  if(a==='weaponBuy'||a==='weaponUp'||a==='weaponSell'){
-   if(a==='weaponSell'&&activeModal!=='weaponInfo')return;
-   const trade=a==='weaponBuy'?Weapons.buy:a==='weaponUp'?Weapons.upgrade:Weapons.sell;
-   if(!trade(g,i)){note('请检查金币和武器位');return}
+  if(a==='weaponSell'&&activeModal==='weaponInfo'){
+   if(!Weapons.sell(g,i))return;
    g.sound('collect');g.shopUpdate();return
   }
+ }
+ if(g?.view==='weaponLoot'){
+  if(a==='lootEquip')Weapons.claim(g);
+  else if(a==='lootSell')Weapons.claim(g,-1,true);
+  else if(a==='lootReplace')Weapons.claim(g,i);
+  return
  }
  if(a==='skillPick'&&g.view==='skillLearn'){g.pickSkill(i);return}
  if(a==='skillForget'&&g.view==='skillReplace'){g.finishSkill(g.pendingSkill,i);return}

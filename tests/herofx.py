@@ -107,7 +107,7 @@ with sync_playwright() as pw:
     p.on('pageerror',lambda e:errors.append(str(e)))
     p.set_default_timeout(15000)
     p.goto(url)
-    assert '3.2' in p.title()
+    assert '3.3' in p.title()
     p.evaluate("document.addEventListener('click',()=>cancelAnimationFrame(anim))")
     p.tap('[data-do="start"]')
     p.wait_for_function("game?.view==='play'")

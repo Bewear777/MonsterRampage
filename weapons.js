@@ -1,4 +1,4 @@
-// 3.1 • Permanent IDs are independent of hero skills and of 2.x organs.
+// 3.3 • Weapons have immutable dropped quality, not levels.
 // The shop, model and battle all read the same three actual equipment slots.
 const Weapons=(()=>{
  const sets=[
@@ -15,34 +15,50 @@ const Weapons=(()=>{
   ['冰轮刃','burst','飞轮穿透折返，来回各可命中',1.85,9,326,8],
   ['月环弓','wing','射出一对向目标合拢的月牙箭',1.62,7,446,9],
   ['引星杖','bolt','瞬发电弧，最多串联 3 个目标',1.76,12,440,7],
-  ['逐光镖','star','飞星在敌人之间弹射两次',1.41,11,409,9]
- ].map(([name,icon,desc,cd,power,range,kind],id)=>({id,name,icon,desc,cd,power,range,kind,set:Math.floor(id/3)}));
+  ['逐光镖','star','飞星在敌人之间弹射两次',1.41,11,409,9],
+  ['赤焰长剑','claw','斩出穿透三名敌人的火刃',1.4,22,325,0],
+  ['熔芯双铳','gun','两路高速火弹，交叉射向敌群',1.32,16,450,0],
+  ['火莲法杖','fire','目标脚下绽放爆破火莲，随后裂出第二圈',1.92,29,425,0],
+  ['霜牙镰','claw','大扇面横扫，命中减速，近身小怪短暂冻结',1.5,24,196,8],
+  ['冰羽连弩','ice','三枚冰矢扇射，穿透并减速',1.5,15,510,8],
+  ['雪崩法球','orb','投放持续寒雾，周期伤害及减速',2.15,17,465,8],
+  ['星陨巨剑','claw','重斩近敌并震退，前方再现一段星爆',1.88,25,180,9],
+  ['星尘铃','star','向五个方向释放追踪星尘',1.74,14,425,9],
+  ['彗星长矛','bolt','贯穿星矛，命中后触发小范围闪电爆破',1.66,21,505,7]
+ ].map(([name,icon,desc,cd,power,range,kind],id)=>({id,name,icon,desc,cd,power,range,kind,set:Math.floor((id%9)/3)}));
  const oldToNew=[2,7,0,6,8,1,1,7,3,6,4,5,0,2,7];
+ const qualities=[
+  {name:'普通',color:'#a5b0bd',power:1,rate:1,value:6},
+  {name:'精良',color:'#4a9cde',power:1.43,rate:.94,value:14},
+  {name:'史诗',color:'#a45cda',power:1.89,rate:.88,value:25},
+  {name:'传说',color:'#eab34a',power:2.42,rate:.81,value:40}
+ ];
+ // The historic 'star' field is the fixed quality index so old save
+ // models stay compatible. No purchase, level-up or mutation can change it.
  const item=(id,star=1)=>({id,star,cd:0});
- const starter=g=>item([2,8,0,6,4,3,7,1,5,7,6,5,8][g.who]);
- function init(g){
-  g.weapons=[starter(g)];g.armory=[];reset(g)
- }
+ const quality=o=>qualities[o.star-1];
+ const starter=()=>item(roll(book.length),1);
+ const melee=id=>[1,4,12,15].includes(id);
+ function init(g){g.weapons=[starter()];g.armory=[];g.weaponLoot=null;reset(g)}
  function reset(g){
   g.weaponBeats=[0,0,0];
   g.weapons.forEach((o,i)=>o.cd=.28+i*.22)
  }
  const count=(g,set)=>g.weapons.reduce((n,o)=>n+Number(book[o.id].set===set),0);
  function stats(o){
-  const d=book[o.id];
-  return {power:Math.round(d.power*[0,1,1.32,1.69,2.12][o.star]),cd:+(d.cd*(1-.04*(o.star-1))).toFixed(2)}
+  const d=book[o.id],q=quality(o);
+  return {power:Math.round(d.power*q.power*1.14),cd:+(d.cd*q.rate).toFixed(2)}
  }
- const priceFor=(g,n)=>Math.ceil(n*(g.has(53)?.8:1));
- const price=(g,i)=>priceFor(g,[0,8,13,19,0][g.weapons[i]?.star]||0);
- const value=(g,i)=>[0,4,8,15,24][g.weapons[i]?.star]||0;
- function roll(g){
-  // Keep progress toward a set possible in every shop, without duplicates.
+ const value=(g,i)=>g.weapons[i]?quality(g.weapons[i]).value:0;
+ // Later bosses shift the quality odds, but every draw independently chooses
+ // its weapon type. All heroes use the very same weapon pool.
+ function drop(g){
+  if(g.weaponLoot)return g.weaponLoot;
   const pool=book.filter(d=>!g.weapons.some(o=>o.id===d.id));
-  const matching=pool.filter(d=>count(g,d.set));
-  const next=matching.length?choice(matching):choice(pool);
-  g.armory=[next,...drawN(pool.filter(d=>d!==next),2)].map(d=>({
-   id:d.id,cost:priceFor(g,10),sold:false
-  }))
+  const progress=g.rush?Math.min(3,Math.floor(g.round/2)):Math.min(3,Math.max(0,Math.floor(g.wave/5)-1));
+  const odds=[[20,65,94],[13,54,90],[6,39,82],[2,25,72]][progress],r=rand()*100;
+  const rank=r<odds[0]?1:r<odds[1]?2:r<odds[2]?3:4;
+  return g.weaponLoot=item(choice(pool).id,rank)
  }
  function restore(g,cp){
   const modern=Array.isArray(cp.weapons);
@@ -54,27 +70,28 @@ const Weapons=(()=>{
    g.weapons.push(item(id,clamp(Math.floor(o.star)||1,1,4)));
    if(g.weapons.length===3)break
   }
-  // Selling every weapon is valid. Never mint another starter on reload.
-  if(!modern&&!g.weapons.length)g.weapons.push(starter(g));
+  // An intentionally empty loadout remains empty on reload.
+  if(!modern&&!g.weapons.length)g.weapons.push(starter());
   reset(g);g.armory=[];
-  if(cp.stage!=='shop')return;
-  const a=cp.armory;
-  if(!modern||!Array.isArray(a)||a.length!==3||!a.every(c=>Number.isInteger(c?.id)&&book[c.id])||new Set(a.map(c=>c.id)).size!==3){roll(g);return}
-  g.armory=a.map(c=>({id:c.id,cost:priceFor(g,10),sold:!!c.sold||g.weapons.some(o=>o.id===c.id)}))
- }
- function buy(g,j){
-  const c=g.armory[j];
-  if(g.view!=='shop'||!c||c.sold||g.gold<c.cost||g.weapons.length>=3||g.weapons.some(o=>o.id===c.id))return false;
-  g.gold-=c.cost;c.sold=true;g.weapons.push(item(c.id));return true
- }
- function upgrade(g,i){
-  const cost=price(g,i);
-  if(g.view!=='shop'||!cost||g.gold<cost)return false;
-  g.gold-=cost;g.weapons[i].star++;return true
+  const loot=cp.weaponLoot;
+  g.weaponLoot=cp.stage==='loot'&&loot&&Number.isInteger(loot.id)&&book[loot.id]&&Number.isInteger(loot.star)&&loot.star>=1&&loot.star<=4&&!g.weapons.some(o=>o.id===loot.id)?item(loot.id,loot.star):null
  }
  function sell(g,i){
   if(g.view!=='shop'||!g.weapons[i])return false;
   g.gold+=value(g,i);g.weapons.splice(i,1);return true
+ }
+ function claim(g,slot=-1,liquidate=false){
+  if(g.view!=='weaponLoot'||!g.weaponLoot)return false;
+  const o=g.weaponLoot;
+  if(liquidate)g.gold+=quality(o).value;
+  else if(g.weapons.length<3&&slot===-1)g.weapons.push(item(o.id,o.star));
+  else if(g.weapons.length===3&&Number.isInteger(slot)&&g.weapons[slot]){
+   g.gold+=value(g,slot);g.weapons.splice(slot,1,item(o.id,o.star))
+  }else return false;
+  g.weaponLoot=null;g.sound('collect');
+  // Commit the claim before revealing any other rewards so reload never
+  // repeats a drop or payout and does not return to the defeated boss.
+  g.bridge.save('rewards');g.advance();return true
  }
  // Only the renderer consumes these records. Kernel tests, saves and the
  // legacy ruleset work without the optional effects module.
@@ -108,7 +125,7 @@ const Weapons=(()=>{
     origin.x=clamp(origin.x,X,W-X);origin.y=clamp(origin.y,Y,H-Y);
     const dir=angle(origin,e);
     emit(g,'gate',origin,.38,{r:34,a:dir});
-    g.fire(origin,dir,power*.68,9,{armId:9,armLv:n,seek:true,skillTint:color,sting:true,v:520})
+    g.fire(origin,dir,power*.68,9,{armId:18,armLv:n,seek:true,skillTint:color,sting:true,v:520})
    }
    if(n===3){
     g.aura(e,104,power*.35,14,1.28);
@@ -121,15 +138,15 @@ const Weapons=(()=>{
   const p=g.p,step=dt*g.rate();
   for(let i=0;i<g.weapons.length;i++){
    const o=g.weapons[i];o.cd=max(0,o.cd-step);if(o.cd>0)continue;
-   const d=book[o.id],melee=d.id===1||d.id===4;
-   const reach=d.range*(melee&&g.has(20)?1.25:1),e=g.closest(p,reach);if(!e)continue;
-   const a=angle(p,e),s=stats(o),power=s.power*(melee&&g.has(20)?1.45:1);
+   const d=book[o.id],close=melee(d.id);
+   const reach=d.range*(close&&g.has(20)?1.25:1),e=g.closest(p,reach);if(!e)continue;
+   const a=angle(p,e),s=stats(o),power=s.power*(close&&g.has(20)?1.45:1);
    o.cd=s.cd;g.attackPose(4+i,d.kind,a);
-   emit(g,'strike',p,[.27,.31,.23,.32,.44,.27,.33,.29,.25][o.id],{id:o.id,lv:o.star,i,a,r:melee?reach:78});
-   const shoot=(from,dir,opt)=>{
+   emit(g,'strike',p,[.27,.31,.23,.32,.44,.27,.33,.29,.25,.37,.24,.44,.39,.28,.42,.45,.33,.32][o.id],{id:o.id,lv:o.star,i,a,r:close?reach:78});
+   const shoot=(from,dir,opt,mul=1)=>{
     opt.armId=o.id;opt.armLv=o.star;
-    if(g.has(47))for(const sign of [-1,1])g.fire(from,dir+sign*.065,power*.8,d.kind,opt);
-    else g.fire(from,dir,power,d.kind,opt)
+    if(g.has(47))for(const sign of [-1,1])g.fire(from,dir+sign*.065,power*.8*mul,d.kind,opt);
+    else g.fire(from,dir,power*mul,d.kind,opt)
    };
    switch(o.id){
     case 0:shoot(p,a,{seek:true,blast:62,v:430,skillTint:'#ffb36b'});break;
@@ -161,7 +178,27 @@ const Weapons=(()=>{
      }
      break
     }
-    case 8:shoot(p,a,{bounce:2,v:475,skillTint:'#ffc56d'});break
+    case 8:shoot(p,a,{bounce:2,v:475,skillTint:'#ffc56d'});break;
+    case 9:shoot(p,a,{pierce:2,v:690,r:11,skillTint:'#ffb15e'});break;
+    case 10:for(const side of [-1,1]){const origin=offset(p,a+side*pi/2,18);shoot(origin,angle(origin,e)+side*.065,{v:700,r:6,skillTint:'#ff955a'},.72)}break;
+    case 11:
+     g.aura(e,70,power*.82,0,.1,.14);emit(g,'forge',e,.60,{r:70,delay:.14});
+     g.aura(e,113,power*.56,0,.1,.52);emit(g,'forge',e,.91,{r:113,delay:.52});break;
+    case 12:
+     if(typeof WeaponFX==='undefined')g.fxAt(p,'#9deeff',reach,.32,'fan',e);
+     for(const q of g.en)if(q.hp>0&&dist(p,q)<reach+q.r&&cos(angle(p,q)-a)>-.08){
+      g.hit(q,power,8);if(!q.boss&&dist(p,q)<112)q.freeze=max(q.freeze||0,.35)
+     }break;
+    case 13:for(const dlt of [-.17,0,.17])shoot(p,a+dlt,{pierce:1,v:610,r:7,skillTint:'#cdfaff'},.69);break;
+    case 14:
+     g.aura(e,92,power*.40,8,1.25);emit(g,'tide',e,1.25,{r:92,full:false});break;
+    case 15:{
+     g.blast(p,reach,power,'#bfc3ff',9,205);
+     const pos=offset(p,a,reach*.81);g.aura(pos,78,power*.63,9,.1,.2);emit(g,'orbit',pos,.45,{r:78});break
+    }
+    case 16:
+     for(let j=-2;j<=2;j++)shoot(p,a+j*.235,{seek:true,v:420,bounce:1,skillTint:'#e5bdff'},.42);break;
+    case 17:shoot(p,a,{pierce:2,armBurst:37,v:660,r:8,skillTint:'#e7c7ff'});break
    }
    const n=count(g,d.set);
    if(n>=2&&++g.weaponBeats[d.set]===4){
@@ -169,5 +206,5 @@ const Weapons=(()=>{
    }
   }
  }
- return {book,sets,init,restore,roll,reset,count,stats,price,value,buy,upgrade,sell,update}
+ return {book,sets,qualities,quality,melee,init,restore,drop,claim,reset,count,stats,value,sell,update}
 })();

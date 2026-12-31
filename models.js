@@ -285,9 +285,9 @@ function weaponMount(b,o,slot,links){
  const side=slot===0?-1:1,low=slot===2,lv=o.star,kind=o.id;
  const x=(low?2.018:1.84)*side,y=low?.74:2.68,z=low?1.04:.94;
  const size=(low?.827:.90)+.052*(lv-1);
- const set=Math.floor(kind/3),tint=[0xff542a,0x28d9f4,0xa665fa][set];
+ const set=Math.floor((kind%9)/3),tint=[0xff542a,0x28d9f4,0xa665fa][set];
  const trim=[0x912437,0x1766b6,0x5b38ba][set],glow=[0xffec73,0xc6ffff,0xffb9f6][set];
- const rim=[0,0xffb470,0x80faff,0xffd42d,0xff70c7][lv];
+ const rim=[0,0xc8d1df,0x65cbff,0xd995ff,0xffda68][lv];
  const saddle=obj(b,x,y,z,-.23,-side*.075);
  saddle.scale.set(side*size,size,size);
  // A coloured articulated brace with a gold rivet. Everything behind the
@@ -453,6 +453,68 @@ function weaponMount(b,o,slot,links){
   tor(w,gold,0,0,.107,.163,.048);
   oval(w,ink,0,0,.07,.144);
   star(w,glow,0,0,.206,.104);break
+ case 9: // Long sword with lava veins and an angular guard
+  rod(.72);plate(w,trim,-.06,[[-.20,-.12],[.20,-.12],[.17,.57],[0,.99],[-.16,.58]],.14);
+  plate(w,tint,.087,[[-.15,-.02],[.15,-.02],[.10,.58],[0,.94],[-.09,.56]]);
+  plate(w,glow,.16,[[0,.89],[-.035,.53],[-.035,.05],[.038,.07],[.035,.53]]);
+  cube(w,gold,0,-.12,.04,.54,.105,.2);each(a=>gem(w,tint,.28*a,-.13,.06,.087,.182,.077,a*.42));
+  if(lv>=3)each(a=>gem(w,glow,a*.11,.45,.14,.05,.18,.04));break;
+ case 10: // Twin-pistol assembly, two hot cylinders and grip
+  cube(w,coal,0,-.18,0,.30,.41,.24,-.13);
+  pair(h=>{
+   const tube=obj(h,.234,.08,.005,0,0,-.14);
+   cube(tube,trim,0,-.062,0,.27,.60,.292);
+   cone(tube,tint,0,.292,.01,.137,.32,0,0,.88);
+   tor(tube,gold,0,.44,.015,.125,.04,Pi/2);
+   oval(tube,ink,0,.468,.015,.09,.017,.09);
+   for(let j=0;j<3;j++)cube(tube,glow,0,-.07+j*.091,.16,.11,.029,.025);
+   if(lv>=3)gem(tube,glow,0,.09,-.16,.10,.25,.08)
+  });break;
+ case 11: // Golden fire lotus staff, five dimensional petals
+  rod(1);oval(w,trim,0,.39,0,.23,.20,.23);
+  for(let j=0;j<5;j++){
+   const h=obj(w,0,.40,0,0,j*2*Pi/5,-.45);
+   gem(h,tint,0,.20,.16,.14,.30,.08,-.13);
+   gem(h,glow,0,.21,.235,.053,.19,.035,-.13);
+  }oval(w,gold,0,.58,.02,.14);if(lv>=3)flame(w,0,.79,0,.38);break;
+ case 12: // Hooked frost scythe
+  rod(1.08);
+  plate(w,trim,.02,[[0,.53],[.22,.69],[.53,.63],[.71,.42],[.62,.13],[.42,-.02],[.47,.23],[.31,.39],[0,.38]],.12);
+  plate(w,glow,.12,[[.07,.51],[.28,.61],[.50,.55],[.65,.41],[.56,.17],[.45,.09],[.49,.29],[.28,.45]]);
+  gem(w,tint,0,.42,.17,.11,.25,.07);if(lv>=2)each(a=>gem(w,glow,a*.13,.3,.15,.065,.19,.06,a*.4));break;
+ case 13: // Triple ice bow, icy triple nocks on a rail
+  cube(w,trim,0,.02,.02,.24,.78,.20);
+  pair(h=>{
+   sweep(h,tint,[[0,.15,0,.09],[.32,.44,0,.08],[.56,.19,0,.04]]);
+   sweep(h,glow,[[.56,.19,0,.018],[0,-.29,0,.018]]);
+   gem(h,glow,.34,.43,.05,.09,.23,.06,-.8)
+  });
+  for(let j=-1;j<=1;j++){cube(w,gold,.12*j,.11,.15,.043,.66,.045);gem(w,glow,.12*j,.53,.17,.076,.22,.07)}
+  if(lv>=3)tor(w,glow,0,-.15,.15,.207,.031);break;
+ case 14: // A snow crystal levitating inside three cage rings
+  oval(w,trim,0,.04,0,.28,.30,.28);oval(w,tint,0,.04,0,.22,.23,.24);
+  for(let j=0;j<3;j++)tor(w,j===0?glow:gold,0,.05,0,.40,.033,1.22,j*Pi/3,j*Pi/3);
+  for(let j=0;j<6;j++){const h=obj(w,0,.05,.28,0,0,j*Pi/3);gem(h,glow,0,.34,0,.069,.175,.06)}
+  gem(w,bone,0,.04,.29,.12,.20,.07);if(lv>=3)star(w,glow,0,.57,.06,.137);break;
+ case 15: // Broad star greatsword, fractured core and wing guard
+  rod(.71);
+  plate(w,trim,-.07,[[-.36,.05],[-.32,.58],[-.12,.91],[0,.99],[.13,.91],[.32,.58],[.36,.05]],.20);
+  plate(w,tint,.09,[[-.29,.09],[-.25,.59],[0,.92],[.25,.59],[.29,.09]]);
+  plate(w,glow,.16,[[-.05,.12],[.04,.48],[-.03,.69],[0,.89],[.13,.62],[.06,.44],[.11,.17]]);
+  pair(h=>gem(h,gold,.30,-.05,.067,.11,.24,.10,-1.1));if(lv>=3)star(w,glow,0,.36,.23,.144);break;
+ case 16: // Star bell: hollow flared bell and a star-shaped clapper
+  cone(w,trim,0,.16,0,.38,.57,0,0,.49);
+  tor(w,gold,0,-.13,0,.35,.05,Pi/2);
+  oval(w,ink,0,-.14,0,.31,.041,.31);
+  gem(w,glow,0,-.26,.02,.115,.21,.11);
+  tor(w,tint,0,.31,0,.19,.034,Pi/2);
+  each(a=>star(w,glow,.22*a,.10,.23,.11));if(lv>=3)star(w,gold,0,.52,.08,.16);break;
+ case 17: // Long lance with comet core and twin streamers
+  rod(1.12);
+  gem(w,trim,0,.39,0,.21,.48,.18);gem(w,tint,0,.43,.085,.16,.43,.12);
+  gem(w,glow,0,.53,.186,.055,.30,.045);
+  pair(h=>{sweep(h,gold,[[0,.2,0,.05],[.26,.13,0,.058],[.39,.3,0,.02]]);gem(h,tint,.33,.27,.04,.07,.21,.062,-.43)});
+  if(lv>=3)tor(w,glow,0,.32,.03,.24,.029,1.12,0,.48);break
  }
  w.traverse(node=>{if(node.isMesh)node.userData.armSlot=slot})
 }
@@ -477,7 +539,7 @@ function equip(b,id,org,g){
  if(!g)return;
  const p=g.p,belt=id===4?.398:.733,front=id===4?1.113:.903;
  if(g.weapons)g.weapons.forEach((o,i)=>{
-  const count=g.weapons.filter(v=>Math.floor(v.id/3)===Math.floor(o.id/3)).length;
+  const count=g.weapons.filter(v=>Math.floor((v.id%9)/3)===Math.floor((o.id%9)/3)).length;
   weaponMount(b,o,i,count)
  });
  // One small bead per distinct basic mutation. Repeated picks increase

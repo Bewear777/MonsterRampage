@@ -24,7 +24,7 @@ with sync_playwright() as pw:
     p=b.new_page(viewport={'width':390,'height':844},has_touch=True,is_mobile=True,device_scale_factor=1,ignore_https_errors=url.startswith('https'))
     p.set_default_timeout(9500)
     errs=[];p.on('pageerror',lambda e:(errs.append(str(e)),print(e,flush=True)))
-    p.goto(url);assert '3.2' in p.title(),p.title()
+    p.goto(url);assert '3.3' in p.title(),p.title()
     tap('diff:1');tap('start');p.wait_for_function("game?.view==='play'")
     assert p.locator('.skillHudSlot').count()==4
     draft('game.level=5;game.route=1;game.phase=1;game.org=[0,1,2,3].map(i=>Skills.create(game.who*10+i,1));game.wave=4')
@@ -77,18 +77,10 @@ with sync_playwright() as pw:
     p.evaluate("cancelAnimationFrame(anim);game.gold=160;game.queue=['shop'];game.advance()")
     capture(p,'weapons.png')
     assert p.get_by_text('波间商店',exact=True).is_visible()
-    tap('weaponBuy:0');tap('weaponUp:0')
-    assert p.evaluate("game.weapons[0].star===2 && Weapons.count(game,1)===2 && game.org.length===3")
-    tap('roll');tap('weaponBuy:0')
-    assert p.evaluate('Weapons.count(game,1)===3') and p.locator('.setLine.active').count()==1
-    capture(p,'set.png')
-    state=p.evaluate('[game.weapons.map(o=>[o.id,o.star]),game.gold,game.mutations,game.gen,game.armory]')
+    assert p.locator('[data-do^=weaponUp], [data-do^=weaponBuy]').count()==0
+    state=p.evaluate('[game.weapons.map(o=>[o.id,o.star]),game.gold,game.mutations,game.gen]')
     p.reload();tap('resumeRun')
-    assert p.evaluate('[game.weapons.map(o=>[o.id,o.star]),game.gold,game.mutations,game.gen,game.armory]')==state
-    tap('weaponInfo:2');capture(p,'sell.png');tap('weaponSell:2')
-    assert p.evaluate("Weapons.count(game,1)===2&&game.gold>0")
-    tap('weaponInfo:1');tap('weaponSell:1')
-    assert not p.locator('.setLine.active').count()
+    assert p.evaluate('[game.weapons.map(o=>[o.id,o.star]),game.gold,game.mutations,game.gen]')==state
     tap('shopTab:1')
     capture(p,'skill_shop.png')
     j=p.evaluate("game.bag.findIndex(c=>c.skill!==undefined&&c.slot===undefined)");assert j>=0
@@ -100,10 +92,10 @@ with sync_playwright() as pw:
     tap('status');capture(p,'status.png');tap('book');tap('book:2')
     assert '共鸣' not in p.locator('.sheet').inner_text()
     tap('book:3');assert p.locator('.read').count()==16
-    tap('book:6');assert p.locator('.read').count()==12
+    tap('book:6');assert p.locator('.read').count()==25
     tap('close');tap('back');tap('next')
     assert p.evaluate("game.view==='gate'");p.locator('[data-do^="select:"]').first.tap()
     p.wait_for_function("game?.view==='play'&&game.boss&&game.t>0")
     assert not errs,errs
-    print('PASS 844x390 landscape: free choice, reroll, capped gene slots & swap/cancel, buy/upgrade/sell, 2/3 piece sets, saved shop, paid replacement cancel, all guides, boss entry', flush=True)
+    print('PASS 844x390 landscape: free choice, reroll, capped gene slots & swap/cancel, fixed-quality weapons, saved shop, paid replacement cancel, all guides, boss entry', flush=True)
     b.close()

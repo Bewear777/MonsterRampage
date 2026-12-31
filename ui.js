@@ -35,7 +35,7 @@ function sheet(title,sub,body,foot='',cls='',close='',head=''){
  el('home').inert=true;el('battle').inert=true;el('modal').hidden=false;
  let heading='<div class="heading"><h2>'+title+'</h2>'+(sub?'<div class="sub">'+sub+'</div>':'')+'</div>';
  // Show current attachments as soon as each reward is accepted.
- if(game&&['evolve','gene','grow','legacy','boss','road','pet','gate','anomaly','replace','skillLearn','skillReplace','research'].includes(activeModal))
+ if(game&&['evolve','gene','grow','legacy','boss','road','pet','gate','anomaly','replace','skillLearn','skillReplace','research','weaponLoot'].includes(activeModal))
    heading='<div class="lootHead">'+outfit()+heading+'</div>';
  html('modal','<div class="paper sheet '+cls+'">'+(close?round(close,'close','关闭'):'')+heading+head+'<div class="scroll">'+body+'</div>'+foot+'</div>');
  let canvas=el('modal').querySelector('.outfit');
@@ -120,10 +120,10 @@ document.addEventListener('click',event=>{
  for(const node of chosen.parentNode.children)node.classList.toggle('on',node===chosen)
 });
 function guide(idx=0){
- activeModal='book';tabIndex=idx;let tabs=['玩法','技能','基因','融合','首领','收藏','武器'],intro=['最佳波次 '+profile.best+' / 20　·　通关 '+profile.wins+' 次','每个角色 10 项可选技能；每局最多 4 槽、4 级。','已发现 '+profile.book.length+' / '+genes.length+'　·　普通可叠加，高阶独立生效','两项满级原始技能合成一项新技能，成品不可再融合。','击败首领 '+profile.hunted.length+' / 8　·　战斗超过 60 秒首领狂暴。','已进化 '+profile.ev.length+' / '+beasts.length*3+'　·　已通关 '+profile.marks.length+' / '+beasts.length+' 只怪兽','3 个武器位 · 同系装备 2 件、3 件分别解锁效果'];
+ activeModal='book';tabIndex=idx;let tabs=['玩法','技能','基因','融合','首领','收藏','武器'],intro=['最佳波次 '+profile.best+' / 20　·　通关 '+profile.wins+' 次','每个角色 10 项可选技能；每局最多 4 槽、4 级。','已发现 '+profile.book.length+' / '+genes.length+'　·　普通可叠加，高阶独立生效','两项满级原始技能合成一项新技能，成品不可再融合。','击败首领 '+profile.hunted.length+' / 8　·　战斗超过 60 秒首领狂暴。','已进化 '+profile.ev.length+' / '+beasts.length*3+'　·　已通关 '+profile.marks.length+' / '+beasts.length+' 只怪兽','18 种武器 · 4 种固定品质 · 击败首领掉落 · 同系 2/3 件套'];
  let header='<div class="tabs">'+tabs.map((s,i)=>btn('book:'+i,s,idx===i?'on':'')).join('')+'</div>',body='';
  if(!idx)body=[
- ['paw','怪兽大暴走 3.2 · 战斗表现版','左半屏拖动摇杆移动，右手点冲刺或专属技，靠近敌人自动攻击。点全屏或开始游戏会尝试横屏。系统不支持时，横过手机就能操作旋转后的画面。电脑用 WASD 或方向键移动，空格或 Shift 冲刺，E 或 J 释放专属技，Esc 或 P 暂停。'],
+ ['paw','怪兽大暴走 3.3 · 战利品版','左半屏拖动摇杆移动，右手点冲刺或专属技，靠近敌人自动攻击。点全屏或开始游戏会尝试横屏。系统不支持时，横过手机就能操作旋转后的画面。电脑用 WASD 或方向键移动，空格或 Shift 冲刺，E 或 J 释放专属技，Esc 或 P 暂停。'],
  ['dash','闪避蓄能','装备同系两件武器后，完美闪避会点亮三格菱晶。下一次同系武器攻击立刻触发套装效果。平时同系武器每攻击四次也能触发。'],
  ['shield','打断与破甲','精英蓄力时会亮出三道红线。冲刺穿过它可打断齐射并使它短暂眩晕。首领半血后亮起金甲，冲刺穿过首领可提前破甲。'],
  ['bolt','自动大招','在选角页或暂停设置中开启自动大招。专属技冷却完毕，有活着的敌人进入有效范围就会施放。随时可以手动抢先释放。橙色本能条满时的暴走仍会独立触发。'],
@@ -138,14 +138,14 @@ function guide(idx=0){
  ['dash','闪避与暴走','迎着敌人或飞弹冲刺能触发完美闪避。橙色本能条满后自动暴走，直接命中以金色暴击显示原有的 1.55 倍伤害，攻速提高并触发种族能力。花谷小队暴走时，蜜团蜂召出工蜂并加盾，泡泡螈回血并掀起冰环，芽角鹿发射八片叶刃。'],
  ['dna','长成新模样','收集绿色经验晶石，蓝条满后，学习、升级技能与基因突变随机四选一。5 级选择进化路线，10、15 级沿这条路线蜕变。特写期间战斗暂停，可跳过。关闭动态特写或开启系统减弱动态效果时会展示静态对比。普通突变可叠加。银穗、金耀、虹彩共用 6 个高阶槽，替换前可以取消。'],
  ['egg','伙伴与冒险','第 3 波后可去孵化室，重选同一伙伴可进化。试炼巢穴过关后能额外四选一，必含虹彩基因，精英有护盾、疾跑、分裂或吸血能力。'],
- ['coin','商店与利息','每波结算，每存 10 金得 1 金利息，最多 5 金。武器与技能分栏售卖，共用金币。装备同系不同武器可激活套装。两项原始技能达到 Lv.4 后，战场刷新研究站。'],
+ ['coin','商店与利息','每波结算，每存 10 金得 1 金利息，最多 5 金。所有角色开局随机获得一把普通武器；击败首领会掉落随机品质武器。武器可出售，不可购买或升级；同系不同武器可激活套装。两项原始技能达到 Lv.4 后，战场刷新研究站。'],
  ['shield','挑战首领','冒险第 5、10、15、20 波，从两位首领中选择一位。前 3 次获胜可移植器官，下次升级必含虹彩基因，最后一次解锁新足迹。红色预警圈和红色飞弹要及时躲开。']
  ].map(a=>lineIcon(badge(a[0],'#259380'),a[1],a[2])).join('');
  if(idx===1){const who=game?.who??profile.who;body='<h3>'+beasts[who][0]+' · 共同技能</h3>'+Skills.book.filter(d=>d.who===who&&d.branch<0).map(d=>lineIcon(skillBadge(d),d.name+' '+chip(d.school),d.desc+' · '+d.cd.toFixed(1)+' 秒')).join('')+beasts[who][11].map((r,j)=>'<h3>'+r[0]+' · 分支专属</h3>'+Skills.book.filter(d=>d.who===who&&d.branch===j).map(d=>lineIcon(skillBadge(d),d.name+' '+chip(d.school),d.desc+' · '+d.cd.toFixed(1)+' 秒')).join('')).join('')}
  if(idx===2)body=[6,0,1,2,3,4,5].map(f=>'<h3>'+(f===6?'普通突变 · 可叠加，不占槽':families[f]+' · 高阶基因')+'</h3>'+ids(genes.length).filter(k=>fam(k)===f).map(k=>lineIcon(geneBadge(k),genes[k][0]+' '+chip(k>=basicStart?'上限 '+genes[k][2]+' 层':tiers[rar(k)])+(profile.book.includes(k)?' ✓':''),genes[k][1])).join('')).join('');
  if(idx===3)body=lineIcon(badge('gear','#9365cc'),'研究站 · 双技能融合','身上有两项 Lv.4 原始技能时，走进紫色研究站，停步即可预览。确认后消耗两项技能，得到一项独立新技，空出一槽。每波最多使用一座研究站。')
  +Skills.recipes.map(r=>lineIcon(badge(r.icon,r.color),r.name+' '+chip(r.pair),r.desc+' · '+r.cd+' 秒')).join('');
- if(idx===6)body=Weapons.sets.map((set,i)=>'<h3>'+set.name+'套装</h3>'+setEffect(i,game)+Weapons.book.filter(w=>w.set===i).map(w=>lineIcon(weaponBadge(w),w.name,w.desc+' · 威力 '+w.power+' · '+w.cd+' 秒')).join('')).join('');
+ if(idx===6)body='<h3>掉落品质</h3>'+Weapons.qualities.map(q=>lineIcon(badge('star',q.color),q.name,'威力 ×'+q.power+' · 出售 '+q.value+' 金')).join('')+Weapons.sets.map((set,i)=>'<h3>'+set.name+'套装</h3>'+setEffect(i,game)+Weapons.book.filter(w=>w.set===i).map(w=>lineIcon(weaponBadge(w),w.name,w.desc+' · 普通威力 '+Weapons.stats({id:w.id,star:1}).power+' · '+w.cd+' 秒')).join('')).join('');
  if(idx===4)body=ids(4).map(k=>'<h3>第 '+(k+1)*5+' 波 · '+worlds[k]+'</h3>'+[k,k+4].map(i=>lineIcon(pic(bossModel(i)),bossNames[i]+' '+chip(profile.hunted.includes(i)?'已击败':'未击败',profile.hunted.includes(i)?'green':''),tactics[i])).join('')).join('');
  if(idx===5)body=beasts.map((b,i)=>'<h3>'+b[0]+' '+chip(profile.marks.includes(i)?'已通关':'未通关',profile.marks.includes(i)?'green':'')+'</h3><div class="collection">'+b[11].map((v,j)=>'<div class="'+(profile.ev.includes(i*3+j)?'got':'')+'">'+heroPic(i,j)+'<b>'+v[0]+'</b><small>'+(profile.ev.includes(i*3+j)?'已发现':'未进化')+'</small></div>').join('')+'</div>').join('');
  sheet('冒险图鉴',intro[idx],list(body),'','','close',header)
@@ -165,7 +165,11 @@ const bridge={skillSystem:true,sound,get autoSkill(){return profile.autoSkill},c
 function start(restore=false){
  el('hud').innerHTML='';el('controls').innerHTML='';
  hideSheet();game=new Run(profile.who,profile.diff,bridge);el('home').hidden=true;el('battle').hidden=false;paint.start();
- game.endless=profile.mode===2;let cp=currentSave();if(restore&&cp){game.restore(cp);if(cp.stage==='shop'){bridge.save('shop');game.go('shop');return}}
+ game.endless=profile.mode===2;let cp=currentSave();if(restore&&cp){game.restore(cp);if(cp.stage==='shop'){bridge.save('shop');game.go('shop');return}
+ if(cp.stage==='loot'||cp.stage==='rewards'){
+  if(cp.stage==='loot'&&game.weaponLoot)game.go('weaponLoot');else game.advance();
+  return
+ }}
  if(!restore&&profile.mode===1){game.beginRush();return}
  game.start()
 }
@@ -239,45 +243,52 @@ function setProgress(g){
    (n>=2?'✓ ':'')+'2 件 · '+set.two+'　'+(n===3?'✓ ':'')+'3 件 · '+set.three+'</div>':''
  }).join('')+'</div>'
 }
+const qualityTag=o=>'<span class="lootQuality" style="--quality:'+Weapons.quality(o).color+'">◆ '+Weapons.quality(o).name+'</span>';
 function weaponRack(g,shopping){
  return '<div class="weaponRack">'+ids(3).map(i=>{
   const o=g.weapons[i];
   if(!o)return '<div class="socket empty">武器位 '+(i+1)+' · 空</div>';
-  const w=Weapons.book[o.id],set=Weapons.sets[w.set],stat=Weapons.stats(o);
-  const item=weaponBadge(w)+'<span><b>'+w.name+'</b><small>'+set.name+' · Lv.'+o.star+'</small></span>';
-  return '<div class="socket" style="--set:'+set.color+'">'+(shopping?
-    btn('weaponInfo:'+i,item,'equipped')+btn('weaponUp:'+i,o.star===4?'满级':'升级 '+coin(Weapons.price(g,i)),'upgrade',o.star===4||g.gold<Weapons.price(g,i)):
+  const w=Weapons.book[o.id],set=Weapons.sets[w.set],stat=Weapons.stats(o),q=Weapons.quality(o);
+  const item=weaponBadge(w)+'<span><b>'+w.name+'</b><small>'+set.name+' · '+qualityTag(o)+'</small></span>';
+  return '<div class="socket" style="--set:'+q.color+'">'+(shopping?
+    btn('weaponInfo:'+i,item,'equipped')+btn('weaponInfo:'+i,'出售 '+coin(Weapons.value(g,i)),'upgrade'):
     '<div class="equipped">'+item+'</div><small>'+stat.power+' 威力 · '+stat.cd+' 秒</small>')+'</div>'
  }).join('')+'</div>'
 }
 function weaponDetail(g,i){
- const o=g.weapons[i],w=Weapons.book[o.id],stat=Weapons.stats(o),next=o.star<4?Weapons.stats({...o,star:o.star+1}):null;
+ const o=g.weapons[i];if(!o)return;
+ const w=Weapons.book[o.id],stat=Weapons.stats(o);
  activeModal='weaponInfo';
- sheet(w.name+' · Lv.'+o.star,'持有 '+coin(g.gold)+'　·　出售后立即失去这件武器及对应套装加成',
-  list(lineIcon(weaponBadge(w),w.desc,'威力 '+stat.power+(next?' → '+next.power:'')+'　冷却 '+stat.cd+(next?' → '+next.cd:'')+' 秒')+setEffect(w.set,g)),
-  actions(btn('weaponSell:'+i,'出售 +'+coin(Weapons.value(g,i)),'btn alt'),btn('close','保留','btn'),btn('weaponUp:'+i,next?'升级 '+coin(Weapons.price(g,i)):'满级','btn jade',!next||g.gold<Weapons.price(g,i))),'','close')
+ sheet(w.name+' · '+Weapons.quality(o).name,'持有 '+coin(g.gold)+'　·　品质固定，不可升级',
+  list(lineIcon(weaponBadge(w),w.desc,'威力 '+stat.power+'　冷却 '+stat.cd+' 秒')+setEffect(w.set,g)),
+  actions(btn('weaponSell:'+i,'确认出售 +'+coin(Weapons.value(g,i)),'btn jade'),btn('close','保留','btn alt')),'','close')
+}
+function weaponLootView(g){
+ const o=g.weaponLoot;if(!o)return;
+ const w=Weapons.book[o.id],q=Weapons.quality(o),stat=Weapons.stats(o),set=Weapons.sets[w.set],full=g.weapons.length>=3;
+ const badge0=weaponBadge(w);
+ const hero='<div class="lootReveal" style="--quality:'+q.color+'">'+badge0+'<div><div class="lootEyebrow">首领战利品 · '+set.name+'</div><h3>'+w.name+' '+qualityTag(o)+'</h3><p>'+w.desc+'</p><b>威力 '+stat.power+'　冷却 '+stat.cd+' 秒</b></div></div>';
+ const replace=full?'<p class="sub">武器位已满，选择一把旧武器出售并换上掉落装备：</p><div class="cards weaponStock">'+g.weapons.map((v,i)=>tile('lootReplace:'+i,weaponBadge(Weapons.book[v.id]),Weapons.book[v.id].name+' '+qualityTag(v),Weapons.book[v.id].desc,'替换 · +'+coin(Weapons.value(g,i)),'weaponCard')).join('')+'</div>':weaponRack(g,false);
+ sheet('首领掉落武器！',bossNames[g.foe]+' 已击败 · 随机品质 · 品质固定',hero+replace,
+  actions(btn('lootSell','出售掉落 +'+coin(q.value),'btn alt'),full?'':btn('lootEquip','装配武器','primary')),'wide lootSheet','')
 }
 function shop(g){
  const arms=g.shopTab!==1;
  const extra=[['蜜桃果','回复 46 点生命','heart'],['辣椒干','伤害 +8.2%','fire'],['厚蛋烧','生命上限 +13','egg'],['汽水','攻击速度 +7.9%','bolt']];
- const cards=arms?g.armory.map((c,j)=>{
-  const w=Weapons.book[c.id],set=Weapons.sets[w.set],n=Weapons.count(g,w.set),full=g.weapons.length>=3;
-  return tile('weaponBuy:'+j,weaponBadge(w),w.name+' '+chip(set.name+(n&&!c.sold&&!full?' · 凑齐 '+(n+1)+' 件':''),n?'green':''),w.desc,
-   c.sold?chip('售罄'):full?chip('需空位'):coin(c.cost),'weaponCard',c.sold||full||g.gold<c.cost)
- }).join(''):g.bag.map((o,j)=>{
+ const cards=arms?'<div class="weaponSource"><b>首领战利品</b><span>开局随机一把；击败首领掉落新武器，越后面高品质概率越大。装备品质固定。</span></div>':g.bag.map((o,j)=>{
   if(o.skill!==undefined)return skillCard(g,o,j,'buy',true);
   const [name,desc,icon]=extra[o.id-15];
   return tile('buy:'+j,badge(icon,colors[3]),name,desc,o.sold?chip('售罄'):coin(o.cost),'skillCard',o.sold||o.cost>g.gold)
  }).join('');
  const tabs='<div class="tabs">'+btn('shopTab:0','武器 '+g.weapons.length+'/3',arms?'on':'')+btn('shopTab:1','技能 '+g.org.length+'/4',arms?'':'on')+'</div>';
- const top='<div class="shopTop">'+outfit()+tabs+'<b>'+coin(g.gold)+'</b>'+btn('roll',ico('refresh')+' 全部换新 '+coin(g.fee),'btn alt',g.gold<g.fee)+'</div>';
+ const top='<div class="shopTop">'+outfit()+tabs+'<b>'+coin(g.gold)+'</b>'+(arms?'':btn('roll',ico('refresh')+' 刷新技能 '+coin(g.fee),'btn alt',g.gold<g.fee))+'</div>';
  const gear=arms?weaponRack(g,true):slots(g,true);
  const mod=g.endless&&g.mod>=0?'<div class="modDesc"><b>'+anomalies[g.mod][0]+'</b> · '+anomalies[g.mod][1]+'</div>':'';
  sheet('波间商店',g.head+'　+'+g.pays+' 金　·　生命 '+Math.ceil(g.p.hp)+' / '+g.maxhp+(g.prismCredits?'　·　下次升级含虹彩':''),
-  gear+'<div class="cards '+(arms?'weaponStock':'skillChoices')+'">'+cards+'</div>'+(arms?setProgress(g):'')+mod,
+  gear+(arms?cards:'<div class="cards skillChoices">'+cards+'</div>')+(arms?setProgress(g):'')+mod,
   actions(btn('status','查看构筑','btn alt'),arms?btn('book:6','套装图鉴','btn alt'):'',
     btn('next',(g.rush?'迎战'+bossNames[g.order[g.round+1]]:(g.wave+1)%5===0?'选择首领':'进入第 '+(g.wave+1)+' 波'),'primary')),
-  'wide shop outfitter','',top+'<div class="shopHint">'+(arms?'点武器查看升级与出售 · 同系 2 / 3 件激活套装，完美闪避蓄能':'点击已学技能查看效果 · 四槽满后换技须先遗忘')+'</div>')
+  'wide shop outfitter','',top+'<div class="shopHint">'+(arms?'点已装备武器可出售 · 同系 2 / 3 件激活套装，完美闪避蓄能':'点击已学技能查看效果 · 四槽满后换技须先遗忘')+'</div>')
 }
 function display(v){
  let g=game;cancelAnimationFrame(anim);resetInput();hideSheet();activeModal=v;seq++;lastView=v;
@@ -288,6 +299,7 @@ function display(v){
  sheet(v==='pause'?'暂停'+['冒险','连战','无尽'][g.mode]:'当前构筑',g.name+'　·　'+diffs[g.diff]+'　·　'+(paint.mode())+'模式',stats(g)+(v==='pause'?'<p class="sub">返回营地后可从本波开头继续。</p>':'')+buildInfo(g),actions(btn('home',v==='pause'?'返回营地':'保存并退出','btn alt'),btn('book','图鉴','btn alt'),btn('settings',ico('gear')+'设置','btn alt'),btn('back',v==='pause'?'继续战斗':'回到商店','btn jade')),'','back');return
  }
  if(v==='shop'){shop(g);return}
+ if(v==='weaponLoot'){weaponLootView(g);return}
  if(['skillLearn','skillReplace','research'].includes(v)){skillView(g,v);return}
  if(v==='lost'||v==='won'){
  let won=v==='won';sheet(g.endless?'无尽征途结束':won?(g.rush?'八战全胜！':'冒险通关！'):(g.rush?'连战结束':'冒险结束'),g.name+' · '+diffs[g.diff]+(won?'　已解锁 '+['金色','星光','翡翠'][g.reward]+'足迹':''),stats(g)+'<p class="sub">'+(g.endless?'本局通过 '+g.cleared+' 波　·　'+diffs[g.diff]+'最高 '+profile.loopBest[g.diff]+' 波':g.rush?'已击败 '+(won?8:g.round)+' 位首领':('收集金果 '+g.finds+' 颗　·　击败首领 '+(won?4:g.grafts.length)+' 位'))+'</p>'+buildInfo(g),actions(btn('home','回到营地','btn alt'),won&&!g.rush?btn('extend','转入无尽','btn jade'):'',btn('again',ico('paw')+'再来一局','primary')));return

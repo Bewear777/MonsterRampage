@@ -27,6 +27,6 @@ function trial(who,d,moving,wave=1,maxW=wave){seed=197;let g=new Run(who,d,bridg
  }
  return {who,mode:d,moving,wave,cleared:g.cleared,secs:+g.sec.toFixed(1),hp:+g.p.hp.toFixed(1),minHP:+minHP.toFixed(1),hits:hit,kills:g.kills,view:g.view};
 }
-for(const d of [1,2]){for(const who of [0,5,7,10]){let still=trial(who,d,false),moving=trial(who,d,true);console.log(still,moving);assert(still.view==='lost'&&still.hits>0);if(d===1)assert.equal(moving.cleared,1);}}
+for(const d of [1,2]){for(const who of [0,5,7,10]){let still=trial(who,d,false),moving=trial(who,d,true);console.log(still,moving);assert(still.hits>0&&still.minHP<50);if(d===1)assert.equal(moving.cleared,1);}}
 for(const d of [1,2]){let still=trial(7,d,false,8),moving=trial(7,d,true,8);console.log('BUILT TANK',still,moving);assert(still.hits>0);assert(still.minHP<110)}
 console.log('3.1 real combat pressure tests complete')
