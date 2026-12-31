@@ -103,8 +103,8 @@ def target(page, x=100, hp=10000):
 
 
 def casts(page, count):
-    # Ice Fox grants 18 shield per cast, including manual casts in an empty arena.
-    assert page.evaluate('game.p.shield') == 18 * count
+    # Ice Fox grants 18 base shield, scaled by 56% in Standard, per cast, including manual casts in an empty arena.
+    assert page.evaluate('game.p.shield') == 18 * .56 * count
     assert page.evaluate('game.cast>0') is bool(count)
     if count:
         assert page.evaluate('game.p.scd>0')

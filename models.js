@@ -279,11 +279,111 @@ function mount(p,k,i,level=1){
  for(let j=0;j<level;j++)gem(g,rim,.14*(j-(level-1)/2),-.30,.283,.067,.076,.044);
  return g
 }
+// Two outer shoulder pivots and a right-hand outrigger leave the four
+// skill sockets, both eyes and the crown visible. Each assembly compiles
+// to a single joint in battle. The same meshes bake into the 2D profile.
+function weaponMount(b,o,slot,links){
+ const side=slot===0?-1:1,low=slot===2,lv=o.star;
+ const w=obj(b,side*(low?2.13:1.86),low?.66:2.65,low?1.02:.94,-.26,-side*.09,-side*.1);
+ w.name='weapon:'+slot+':'+o.id+':'+lv;
+ const size=(low?.74:.82)+.053*(lv-1);
+ w.scale.set(side*size,size,size);
+ const set=Math.floor(o.id/3),tint=[0xff572c,0x40d9ff,0xb17eff][set];
+ const trim=[0xf89c3a,0x207cc6,0x773cc6][set];
+ const glow=[0xffeb72,0xb7ffff,0xffbdea][set];
+ const rim=[0,0xecbb87,0x8dffed,0xffd73a,0xff85e3][lv];
+ sweep(w,coal,[[-1.34,low?.36:-1.04,-1.13,.082],[-.35,low?-.05:-.53,-.58,.088],[0,-.26,-.07,.122]]).name='harness';
+ // Riveted swivel and weapon-specific silhouette.
+ oval(w,coal,0,-.26,-.03,.21,.18,.15);
+ tor(w,links>1?gold:trim,0,-.26,.04,.155,.047);
+ switch(o.id){
+ case 0:{ // Steam cannon, slotted orange jacket and coal-black bore
+  const barrel=obj(w,0,.06,0,.94,0,-.63);
+  cone(barrel,coal,0,0,0,.33,.82,0,0,.84);
+  cone(barrel,tint,0,.036,0,.337,.34,0,0,.93);
+  for(let i=-1;i<=1;i++)tor(barrel,i?gold:trim,0,i*.16,0,.332,.031,Pi/2);
+  tor(barrel,gold,0,.412,0,.31,.065,Pi/2);
+  oval(barrel,ink,0,.43,0,.24,.031,.24);
+  oval(barrel,glow,0,.46,0,.15,.023,.15);
+  cone(w,coal,-.19,.29,-.18,.094,.33);
+  tor(w,trim,-.19,.44,-.18,.094,.024,Pi/2);
+  break
+ }
+ case 1: // Double axe, hot edge
+  cone(w,coal,0,.046,0,.074,.84,0,0,.82);
+  each(a=>{
+   const edge=obj(w);edge.scale.x=a;
+   face(edge,glow,[[0,.23],[.361,.535],[.48,.3],[.483,.083],[.394,-.158],[.165,.028],[.052,.093]]);
+   const head=obj(edge,0,0,.08);
+   face(head,tint,[[0,.21],[.333,.447],[.382,.181],[.34,-.073],[.063,.103]])
+  });
+  gem(w,gold,0,.206,.177,.143,.315,.125);break;
+ case 2: // Fire crossbow
+  sweep(w,coal,[[-.463,.43,0,.062],[0,.152,0,.114],[.463,.43,0,.062]]);
+  sweep(w,gold,[[-.46,.42,-.07,.026],[0,-.171,-.07,.029],[.46,.42,-.07,.026]]);
+  cone(w,trim,0,.093,.06,.105,.78,0,0,.68);
+  gem(w,tint,0,.41,.127,.165,.328,.133);
+  gem(w,glow,0,.41,.216,.079,.225,.078);
+  each(a=>oval(w,tint,a*.439,.407,0,.101));break;
+ case 3: // Three-pronged ice spear
+  cone(w,coal,0,.052,0,.081,.83,0,0,.91);
+  each(a=>{
+   sweep(w,trim,[[0,.05,0,.088],[.214*a,.068,0,.083],[.332*a,.318,0,.045]]);
+   gem(w,tint,a*.31,.362,0,.115,.259,.102,-a*.238)
+  });
+  gem(w,glow,0,.402,0,.148,.392,.138);
+  tor(w,gold,0,.04,0,.102,.032,Pi/2);break;
+ case 4: // Seawater mallet
+  cone(w,trim,0,-.005,0,.103,.73,0,0,.85);
+  cube(w,coal,0,.197,0,.761,.44,.37);
+  each(a=>{
+   cone(w,tint,a*.36,.196,0,.313,.174,a*Pi/2,0,.77);
+   tor(w,glow,a*.313,.196,0,.289,.029,0,Pi/2)
+  });
+  gem(w,gold,0,.197,.197,.194,.238,.103);
+  gem(w,tint,0,.197,.262,.11,.163,.078);break;
+ case 5: // Serrated frost wheel
+  tor(w,trim,0,.141,0,.294,.083);
+  for(let i=0;i<6;i++){
+   const fin=obj(w,0,.141,0,0,0,i*Pi/3);
+   gem(fin,tint,.049,.312,.045,.12,.21,.073,.432);
+   oval(fin,glow,0,.222,.043,.048)
+  }
+  oval(w,coal,0,.141,0,.186);gem(w,glow,0,.141,.133,.099,.151,.088);break;
+ case 6: // Crescent bow and twin arrows
+  sweep(w,trim,[[-.49,.041,.03,.022],[-.307,.337,.03,.098],[0,.394,.03,.082],[.307,.337,.03,.098],[.49,.041,.03,.022]]);
+  sweep(w,gold,[[-.486,.041,0,.021],[0,-.284,0,.024],[.486,.041,0,.021]]);
+  each(a=>{
+   const shaft=obj(w,a*.118,.159,.082,0,0,-a*.20);
+   cone(shaft,bone,0,0,0,.047,.804,0,0,.76);
+   gem(shaft,tint,0,.365,0,.114,.179,.11)
+  });break;
+ case 7: // Orb staff with a lightning fork
+  cone(w,gold,0,.032,0,.067,.78,0,0,.95);
+  each(a=>sweep(w,trim,[[0,-.09,0,.087],[a*.238,.036,0,.107],[a*.358,.267,0,.069],[a*.277,.499,0,.009]]));
+  oval(w,tint,0,.326,0,.217);oval(w,glow,-.043,.388,.184,.077);
+  star(w,gold,0,.004,.082,.146);break;
+ case 8: // Five-point throwing star with a jeweled hub
+  star(w,tint,0,.134,0,.554);
+  star(w,gold,0,.134,.131,.404);
+  oval(w,trim,0,.134,.222,.151,.151,.085);
+  gem(w,bone,0,.134,.288,.067,.106,.046);break
+ }
+ // Level pips and the extra wings of an active two- or three-piece set.
+ oval(w,ink,0,-.316,.157,.102+.061*lv,.107,.046);
+ for(let i=0;i<lv;i++)gem(w,rim,(i-(lv-1)/2)*.144,-.316,.21,.072,.088,.043);
+ if(links>1)each(a=>{
+  gem(w,tint,.402*a,-.274,0,.087,.186,.068,-a*.87);
+  if(links===3)gem(w,glow,.436*a,-.388,0,.06,.144,.049,-a*1.36)
+ })
+}
 // Ignore HP, gold, cooldowns and other per-frame changes. Old save fields
 // contain everything needed to reconstruct the complete outfit.
 function signature(g){
  let p=g.p,key=[g.who,g.route,g.phase,g.mod,g.pet,g.petLv,g.level,p.base,p.atk,p.rate,p.arm,p.haste,p.speed].join('/');
  for(const o of g.org)key+=':'+o.id+'-'+o.star+'-'+(o.combo?.join('.')||o.skill||'');
+ if(g.weapons)for(const o of g.weapons)key+='w'+o.id+'.'+o.star;
+ if(g.mutations)for(const k in g.mutations)key+='m'+k+'.'+g.mutations[k];
  return key+'|'+g.gen.join(',')+'|'+g.grafts.join(',')
 }
 function equip(b,id,org,g){
@@ -297,6 +397,22 @@ function equip(b,id,org,g){
  });
  if(!g)return;
  const p=g.p,belt=id===4?.398:.733,front=id===4?1.113:.903;
+ if(g.weapons)g.weapons.forEach((o,i)=>{
+  const count=g.weapons.filter(v=>Math.floor(v.id/3)===Math.floor(o.id/3)).length;
+  weaponMount(b,o,i,count)
+ });
+ // One small bead per distinct basic mutation. Repeated picks increase
+ // gem height rather than adding additional equipment joints.
+ if(g.mutations){
+  const ranks=Object.keys(g.mutations).filter(k=>g.mutations[k]>0);
+  const tones=[0xd981fa,0xe42653,0x4ce18a,0x83f2ff,0xff8539,0xff7897,0xaebaff,0xeb3925,0xffdc38,0x83ef9f];
+  ranks.forEach((k,i)=>{
+   const x=(i-(ranks.length-1)/2)*.129,h=.062+.015*g.mutations[k];
+   const point=obj(b,x,id===4?.055+x*x*.27:belt-.419+x*x*.47,front+.014-.128*x*x,-.28,.18*x,.39*x);
+   gem(point,coal,0,0,0,.086,h+.028,.047);
+   gem(point,tones[k-72],0,0,.035,.061,h,.05)
+  })
+ }
  // Choker. Hue denotes the family, metal the rarity and cut the gene.
  const n=g.gen.length;
  if(n)oval(b,coal,0,belt,front-.071,.133*n,.102,.11);

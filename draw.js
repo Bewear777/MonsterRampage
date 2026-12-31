@@ -50,12 +50,14 @@ function compile(g){
 }
 function rig(root){
  let out=new T.Group;root.updateMatrixWorld(true);
- let joints=[];root.traverse(o=>{if(o.isGroup&&(['wing','arm','leg','tail'].includes(o.name)||o.name.startsWith('organ:')))joints.push(o)});
+ let joints=[];root.traverse(o=>{if(o.isGroup&&(['wing','arm','leg','tail'].includes(o.name)||o.name.startsWith('organ:')||o.name.startsWith('weapon:')))joints.push(o)});
  for(let bone of joints){
  let part=new T.Mesh;let q=bone.quaternion.clone(),pos=bone.position.clone(),sc=bone.scale.clone();
  bone.removeFromParent();bone.position.set(0,0,0);bone.quaternion.identity();bone.scale.setScalar(1);
  part.geometry=compile(bone);part.material=part.geometry.userData.glass?glassUnit:unit;part.position.copy(pos);part.quaternion.copy(q);part.scale.copy(sc);part.name=bone.name;
- part.userData={slot:bone.name.startsWith('organ:')?Number(bone.name.split(':')[1]):-1,base:pos,x:part.rotation.x,y:part.rotation.y,z:part.rotation.z,s:pos.x<0?-1:1};out.add(part)
+ const weapon=bone.name.startsWith('weapon:');
+ const slot=weapon||bone.name.startsWith('organ:')?Number(bone.name.split(':')[1])+(weapon?4:0):-1;
+ part.userData={slot,weapon,base:pos,x:part.rotation.x,y:part.rotation.y,z:part.rotation.z,s:pos.x<0?-1:1};out.add(part)
  }
  const body=compile(root);out.add(new T.Mesh(body,body.userData.glass?glassUnit:unit));return out
 }
@@ -245,7 +247,8 @@ function drawEntity(g,a,id,r,role=0){
  mesh=self;for(let b of mesh.children){let b0=b.userData;if(b.name==='wing')b.rotation.y=b0.y+b0.s*sin(t*7.7)*.38;
  if(b0.slot>=0){
   let age=t-(g.pulses[b0.slot]??-1),kick=age<.24?sin(pi*age/.24):0;
-  const id=g.org[b0.slot].id,close=id===5||id===6||id===10;
+  const id=b0.weapon?g.weapons[b0.slot-4].id:g.org[b0.slot].id;
+  const close=b0.weapon?id===1||id===4:id===5||id===6||id===10;
   b.rotation.x=b0.x+kick*(close?-.64:.32);
   b.rotation.z=b0.z+kick*b0.s*(close?.45:-.13);
   b.position.z=b0.base.z+kick*(close?.24:-.12);

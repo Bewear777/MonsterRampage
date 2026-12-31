@@ -1,6 +1,6 @@
 // Each monster owns four common skills and two skills per evolution path.
 // IDs are immutable: hero*10+local. The four equipped slots contain a base
-// skill or a fused composition. Elemental status is now a property of a skill,
+// skill or a single, terminal fusion. Elemental status is now a property of a skill,
 // not a universal equipment pool.
 const Skills=(()=>{
  const defs=[
@@ -32,32 +32,51 @@ const Skills=(()=>{
  }));
  for(let who=0;who<defs.length;who++)for(let route=0;route<3;route++){const skills=book.filter(d=>d.who===who&&d.branch===route);beasts[who][11][route][1]='解锁「'+skills[0].name+'」与「'+skills[1].name+'」。'+skills[0].desc+'；'+skills[1].desc+'。'}
  const get=k=>book[k],keys=o=>o.combo||[o.skill];
- const fusionProfile=kk=>{
-  const kinds=kk.map(k=>get(k).type),has=(...types)=>kinds.some(t=>types.includes(t));
-  if(has('summon','swarm','幻影','turret'))return {name:'灵群协奏',desc:'额外召来灵光弹，从目标侧翼夹击',style:'swarm'};
-  if(has('reflect'))return {name:'镜盾逆流',desc:'击碎身旁少量敌弹并反射，还会获得少量护盾',style:'guard'};
-  if(has('vortex','frost','pulse'))return {name:'聚能连锁',desc:'引爆目标区域，减速附近敌人并连锁打击',style:'control'};
-  if(has('field','cloud','trail','trap','meteor','volcano'))return {name:'领域共振',desc:'目标处产生延时双环共振，连续伤害群怪',style:'area'};
-  if(has('sweep','slam','wave','orbit','blade')&&has('lance','seek','volley','bounce','fan','line','cone','bomb','chain'))return {name:'刃弹回旋',desc:'散射穿透回旋刃，斩击被包围的敌群',style:'blade'};
-  if(has('lance','seek','volley','bounce','fan','line','cone','bomb','chain'))return {name:'交叉弹幕',desc:'四枚交叉追击弹从侧面汇向目标',style:'cross'};
-  return {name:'双环裂击',desc:'产生两次相隔的环形重击',style:'ring'}
+ // Each unordered pair of schools has one finished skill. The table is
+ // shared by the codex, station, outfit, HUD and battle simulation.
+ const schools={
+  刃:['sweep','orbit','slam','wave','blade'],
+  矢:['lance','bounce','fan','volley','line','seek','cone','bomb'],
+  阵:['trail','meteor','volcano','field','cloud','trap'],
+  律:['vortex','pulse','frost','reflect','chain'],
+  灵:['summon','turret','swarm','幻影','healshot']
  };
- const name=o=>o.combo?get(o.combo[0]).name+'·'+get(o.combo[1]).name+(o.combo.length>2?'+'+(o.combo.length-2):'')+'·'+fusionProfile(o.combo).name:get(o.skill)?.name||parts[o.id][0];
- const describe=o=>o.combo?'融合技：'+keys(o).map(k=>get(k).name+'（'+get(k).desc+'）').join('；')+'。额外「'+fusionProfile(o.combo).name+'」：'+fusionProfile(o.combo).desc+'。':get(o.skill)?.desc||parts[o.id][1];
+ for(const d of book)d.school=Object.keys(schools).find(s=>schools[s].includes(d.type));
+ const recipes=[],pairMap=new Map();
+ function recipe(pair,style,name,desc,icon,color,visual,cd,range,run){
+  const [a,b]=pair,r={pair:a+' × '+b,style,name,desc,icon,color,visual,cd,range,run};
+  recipes.push(r);pairMap.set(a+b,r);pairMap.set(b+a,r)
+ }
+ const fusionProfile=kk=>pairMap.get(get(kk[0]).school+get(kk[1]).school);
+ const name=o=>o.combo?fusionProfile(o.combo).name:get(o.skill)?.name||parts[o.id][0];
+ const describe=o=>o.combo?fusionProfile(o.combo).desc:get(o.skill)?.desc||parts[o.id][1];
+ const cooldown=(g,o)=>(o.combo?fusionProfile(o.combo):get(o.skill)).cd*(g.has(5)&&o.star===4?.85:1);
+ const fusionSlot=kk=>{
+  const combo=kk.slice(0,2).sort((a,b)=>a-b);
+  return {combo,skill:combo[0],star:4,cd:0,id:fusionProfile(combo).visual}
+ };
  const eligible=g=>book.filter(d=>d.who===g.who&&(d.branch===-1||d.branch===g.route));
  const create=(k,star=1)=>({skill:k,id:get(k).visual,star,cd:0});
  const label=o=>o.combo?'高级 Lv.'+o.star:'Lv.'+o.star;
  const available=g=>eligible(g).filter(d=>!g.org.some(o=>keys(o).includes(d.key)));
  function init(g){g.org=[create(g.who*10),create(g.who*10+1)]}
  function restore(g,cp){
-  const valid=new Set(eligible(g).map(d=>d.key));let used=new Set(),out=[];
-  for(const o of (cp.skillSchema?(cp.org||[]):(cp.org||[]).slice().sort((a,b)=>b.star-a.star))){
+  const valid=new Set(eligible(g).map(d=>d.key)),used=new Set(),out=[];
+  const saved=Array.isArray(cp.org)?cp.org:[];
+  for(const o of (cp.skillSchema?saved:saved.slice().sort((a,b)=>b.star-a.star))){
    if(out.length>=4)break;
-   let kk=(o.combo||[o.skill]).filter(k=>valid.has(k)&&!used.has(k));
-   if(!kk.length){const match=eligible(g).find(d=>d.visual===o.id&&!used.has(d.key))||eligible(g).find(d=>!used.has(d.key));if(!match)continue;kk=[match.key]}
-   const next=create(kk[0],clamp(Number(o.star)||1,1,4));kk.forEach(k=>used.add(k));
-   if(kk.length>1){next.combo=kk;next.star=4}
-   out.push(next)
+   // A 3.0 chain stores the first fusion first. Consume that pair exactly
+   // once; any further ingredients can be learned again from level one.
+   const fused=Array.isArray(o.combo);
+   let kk=[...new Set(fused?o.combo:[o.skill])].filter(k=>valid.has(k)&&!used.has(k)).slice(0,2);
+   if(fused&&kk.length!==2)continue;
+   if(!kk.length){
+    const match=eligible(g).find(d=>d.visual===o.id&&!used.has(d.key))||eligible(g).find(d=>!used.has(d.key));
+    if(!match)continue;
+    kk=[match.key]
+   }
+   out.push(fused?fusionSlot(kk):create(kk[0],clamp(Math.floor(Number(o.star))||1,1,4)));
+   kk.forEach(k=>used.add(k))
   }
   g.org=out.length?out:[create(g.who*10)];
   if(cp.stage==='shop'&&!cp.skillSchema)g.rollShop();
@@ -68,7 +87,8 @@ const Skills=(()=>{
   const unique=news.filter(c=>get(c.skill).branch===g.route&&g.route>=0);
   if(unique.length)result.push(choice(unique));
   if(upgrades.length)result.push(choice(upgrades));
-  if(news.length&&result.length<2)result.push(choice(news));
+  const remaining=news.filter(c=>!result.includes(c));
+  if(remaining.length&&result.length<2)result.push(choice(remaining));
   let pool=[...upgrades,...news].filter(o=>!result.includes(o));
   return result.concat(drawN(pool,n-result.length))
  }
@@ -85,13 +105,19 @@ const Skills=(()=>{
   let cards=options(g,3).map(c=>({...c,id:get(c.skill).visual,star:c.slot!==undefined?g.org[c.slot].star+1:1,cost:Math.ceil((c.slot!==undefined?7+g.org[c.slot].star*3:10)*(g.has(53)?.8:1))}));
   const id=15+roll(4);cards.push({id,star:1,cost:Math.ceil([6,11,12,10][id-15]*(g.has(53)?.8:1))});return cards
  }
- function ready(g){return g.org.flatMap((o,i)=>o.star===4?[i]:[])}
+ function ready(g){
+  return g.org.flatMap((o,i)=>{
+   const d=get(o.skill);
+   return o.star===4&&!o.combo&&d?.who===g.who&&(d.branch===-1||d.branch===g.route)?[i]:[]
+  })
+ }
  function fuse(g,a,b){
-  if(a===b||!ready(g).includes(a)||!ready(g).includes(b))return false;
-  const kk=[...new Set([...keys(g.org[a]),...keys(g.org[b])])];
-  if(kk.length<2)return false;
-  const out={...create(kk[0],4),combo:kk};
-  const lo=Math.min(a,b),hi=Math.max(a,b);g.org.splice(hi,1);g.org.splice(lo,1,out);
+  const slots=ready(g);
+  if(a===b||!slots.includes(a)||!slots.includes(b))return false;
+  const kk=[g.org[a].skill,g.org[b].skill];
+  if(kk[0]===kk[1])return false;
+  const lo=Math.min(a,b),hi=Math.max(a,b);
+  g.org.splice(hi,1);g.org.splice(lo,1,fusionSlot(kk));
   return true
  }
  function updateLab(g,dt){
@@ -108,7 +134,7 @@ const Skills=(()=>{
  }
  function completeLab(g){
   if(g.view!=='research'||g.labPicks?.length!==2||!fuse(g,...g.labPicks))return false;
-  const lab=g.lab;g.lab=null;g.labUsed=true;g.labPicks=[];g.go('play');g.fxAt(lab||g.p,'#ffe7a0',140,.8);g.notice('高级技能融合完成 · 腾出 1 个技能槽');g.sound('power');g.bridge.save();return true
+  const fusedName=name(g.org[Math.min(...g.labPicks)]),lab=g.lab;g.lab=null;g.labUsed=true;g.labPicks=[];g.go('play');g.fxAt(lab||g.p,'#ffe7a0',140,.8);g.notice('获得「'+fusedName+'」· 腾出 1 个技能槽');g.sound('power');g.bridge.save();return true
  }
  function leaveLab(g){if(g.lab){g.lab.progress=0;g.lab.exitUntil=g.t+1.3}g.labPicks=[];g.go('play')}
  const scale=[0,1,1.30,1.64,2.0];
@@ -154,33 +180,241 @@ const Skills=(()=>{
   }
   return true
  }
- function fusionEffect(g,ds,o,target){
-  const f=fusionProfile(keys(o)),p=g.p,a=angle(p,target),d=14+3*o.star,mark='#e9c4ff';
-  switch(f.style){
-   case 'swarm':for(const j of [-1,1]){const q=offset(target,a+j*pi/2,80);g.fire(q,angle(q,target),d*.68,3,{seek:true,v:425,skillTint:mark,ally:true})}break;
-   case 'guard':{let n=0;for(const q of g.shots)if(q.bad&&q.t>0&&dist(q,p)<138&&n<3){q.t=0;g.fire(p,a,d*.69,7,{seek:true,skillTint:mark});n++}g.shield(2+n);g.blast(target,89,d*.72,mark);break}
-   case 'control':g.blast(target,92,d*.6,mark);for(const q of g.en)if(dist(q,target)<110&&!q.boss)q.slow=max(q.slow,1.1);g.chain(target,3,d*.48);break;
-   case 'area':g.aura(target,79,d*.55,12,.1,.32);g.aura(target,116,d*.45,12,.1,.69);break;
-   case 'blade':for(let i=-1;i<=1;i++)g.fire(p,a+i*.62,d*.6,9,{pierce:3,blade:true,turn:g.t+.4,t:1.3,skillTint:mark});break;
-   case 'cross':for(let i=0;i<4;i++){const q=offset(target,a+pi/2+i*pi/2,82);g.fire(q,angle(q,target),d*.43,9,{seek:true,pierce:1,v:480,skillTint:mark})}break;
-   case 'ring':g.blast(target,82,d*.65,mark,-1,50);g.aura(target,121,d*.55,12,.1,.42);break;
+ // Echoes belong to one physical slot and one wave. They are never saved.
+ // The simulation clock stops for menus, cinematics and background tabs.
+ const echoes=new WeakMap();
+ function advanceEchoes(g,o){
+  const state=echoes.get(o);
+  if(!state)return;
+  if(state.wave!==g.clock){echoes.delete(o);return}
+  for(let i=0;i<state.queue.length;){
+   const q=state.queue[i];
+   if(q.at>g.t){i++;continue}
+   state.queue.splice(i,1);q.action()
   }
-  g.fxAt(target,mark,112,.38);g.pop(target,f.name,'#f0c4ff',16)
+  if(!state.queue.length)echoes.delete(o)
  }
+ function castFusion(g,o,f,target,mul,range){
+  const p=g.p,c=f.color,start={x:p.x,y:p.y},pos={x:target.x,y:target.y},a=angle(p,target);
+  const after=(delay,action)=>{
+   let state=echoes.get(o);
+   if(!state){state={wave:g.clock,queue:[]};echoes.set(o,state)}
+   if(state.queue.length<24)state.queue.push({at:g.t+delay,action})
+  };
+  const flash=(q,r=35,t=.25,k='ring')=>g.fxAt(q,c,r,t,k);
+  const line=(from,to,life=.24,k='line')=>g.fxAt(from,c,3,life,k,to);
+  const hit=(e,n,k,ally=false)=>g.hit(e,n*mul,k,ally);
+  const burst=(q,r,n,k,push=0)=>g.blast(q,r,n*mul,c,k,push);
+  const each=(q,r,fn)=>{for(const e of g.en)if(e.hp>0&&dist(q,e)<=r+e.r)fn(e)};
+  // The same endpoints describe the visible ray and its collision segment.
+  const cut=(u,v,width,n,k,ally=false)=>{
+   line(u,v);const dx=v.x-u.x,dy=v.y-u.y,len2=dx*dx+dy*dy||1;
+   for(const e of g.en){
+    if(e.hp<=0)continue;
+    const x=e.x-u.x,y=e.y-u.y,t=clamp((x*dx+y*dy)/len2,0,1);
+    if((x-t*dx)**2+(y-t*dy)**2<=(width+e.r)**2)hit(e,n,k,ally)
+   }
+  };
+  const shoot=(q,dir,n,k,opts={})=>{
+   const twin=g.has(47);
+   for(const j of twin?[-.062,.062]:[0])g.fire(q,dir+j,n*mul*(twin?.8:1),k,{v:540,skillTint:c,...opts,seen:[...(opts.seen||[])]})
+  };
+  f.run({g,p,target,start,pos,a,range,after,flash,line,hit,burst,each,cut,shoot})
+ }
+ recipe('刃刃','moon','霁月三斩','随自身移动连续横斩三次，每次转向最近的敌人。','claw','#ffc26d',6,1.52,256,
+ ({g,p,a,range,after,cut,flash})=>{
+  function slash(i){
+   const e=g.closest(p,range+45),dir=e?angle(p,e):a;
+   const tip=offset(p,dir,range),h=i%2?1:-1;
+   cut(offset(p,dir,-55),tip,36,69,6);
+   for(const u of [p,tip])flash(offset(u,dir+h*pi/2,22),26,.22,'dust')
+  }
+  slash(0);after(.16,()=>slash(1));after(.32,()=>slash(2))
+ });
+ recipe('刃矢','quill','隼羽贯星','瞬间贯穿目标，穿出后向后排散射五支穿甲羽箭。','wing','#fae584',9,1.24,545,
+ ({start,target,pos,a,cut,flash,shoot})=>{
+  cut(start,offset(pos,a,34),23,156,9);flash(pos,59,.31,'dust');
+  for(let i=-2;i<=2;i++){
+   const dir=a+i*.44;
+   shoot(offset(pos,dir,22),dir,32,9,{sting:true,pierce:2,seen:[target.uid]})
+  }
+ });
+ recipe('刃阵','forge','熔炉十字','在目标脚下先后撕开交叉火痕，交点随后爆裂。','fire','#ff9d55',0,1.72,440,
+ ({pos,a,after,cut,burst})=>{
+  const seam=dir=>cut(offset(pos,dir,-175),offset(pos,dir,175),31,70,0);
+  seam(a);after(.15,()=>seam(a+pi/2));after(.31,()=>burst(pos,108,78,0,116))
+ });
+ recipe('刃律','string','断弦天网','拉起两条雷弦将敌人拖向中线，合弦时沿线斩击。','bolt','#72ecff',7,1.55,390,
+ ({start,pos,a,after,each,cut,hit,line})=>{
+  const v=offset(pos,a,98);
+  for(const side of [-1,1]){
+   const dir=a+side*pi/2;
+   line(offset(start,dir,96),offset(v,dir,96),.34,'bolt')
+  }
+  each(pos,180,e=>{
+   hit(e,61,7);
+   if(!e.boss){e.vx=(pos.x-e.x)*6;e.vy=(pos.y-e.y)*6}
+  });
+  after(.3,()=>cut(start,v,59,138,6))
+ });
+ recipe('刃灵','pack','双狼逐夜','两头灵狼从两侧先后穿袭。第二击对半血以下的敌人增伤。','ghost','#e8afff',3,1.55,412,
+ ({target,pos,a,after,each,line,flash,hit})=>{
+  function pounce(side){
+   const q=target.hp>0?target:pos,dir=a+side*pi/3;
+   line(offset(q,dir,140),offset(q,dir,-108),.28);
+   flash(q,88,.25,'dust');
+   each(q,88,e=>hit(e,side>0&&e.hp<e.max*.5?146:88,6,true))
+  }
+  pounce(-1);after(.24,()=>pounce(1))
+ });
+ recipe('矢矢','shuttle','陨星织梭','三次转动射轴，从目标两侧对射星梭。每支星梭能穿过三名敌人。','star','#f4ceff',2,1.82,550,
+ ({target,pos,a,after,flash,shoot,line})=>{
+  function weave(i){
+   const dir=a+i*pi/3,q=target.hp>0?target:pos;
+   for(const side of [0,pi]){
+    const u=offset(q,dir+side,104);
+    flash(u,26);line(u,q,.14);
+    shoot(u,angle(u,q),43,9,{pierce:2,seek:true,v:628,r:9,t:.63})
+   }
+  }
+  weave(0);after(.18,()=>weave(1));after(.36,()=>weave(2))
+ });
+ recipe('矢阵','firework','烟花游园','焰火升空，在落点炸开五瓣火花。花瓣散尽时再引爆中心。','bomb','#ffae67',12,1.67,505,
+ ({pos,a,after,flash,burst,line})=>{
+  line(offset(pos,-pi/2,160),pos);
+  burst(pos,97,93,0);
+  for(let i=0;i<5;i++){
+   const q=offset(pos,a+i*tau/5,126);
+   after(.12+.05*i,()=>{line(pos,q,.16);burst(q,64,48,0)})
+  }
+  after(.42,()=>{flash(pos,80,.35,'dust');burst(pos,115,110,0)})
+ });
+ recipe('矢律','polaris','北辰霜印','冰封目标附近的小怪，随后三道雷矛依次落下并触发碎冰。','ice','#8cdeff',8,1.87,482,
+ ({pos,after,each,hit,flash,line,burst})=>{
+  flash(pos,109);
+  each(pos,109,e=>{if(!e.boss)e.freeze=max(e.freeze||0,.46);hit(e,51,8)});
+  for(const i of [0,1,2]){
+   const from=offset(pos,-pi/2+(i-1)*.66,171);
+   after(.14+.11*i,()=>{line(from,pos,.18,'bolt');burst(pos,75,40,7)})
+  }
+ });
+ recipe('矢灵','kite','白鸢巡航','两只白鸢随你盘旋三次，每轮各发一枚灵羽追击射程内生命最低的敌人。','wing','#afffe2',11,2.05,514,
+ ({g,p,a,range,after,flash,line,shoot})=>{
+  function hunt(i){
+   let prey=null;
+   for(const e of g.en)if(e.hp>0&&dist(e,p)<=range&&(!prey||e.hp<prey.hp))prey=e;
+   if(!prey)return;
+   for(const dir of [a+.9+i*1.17,a+.9+i*1.17+pi]){
+    const q=offset(p,dir,82);flash(q,37,.35,'dust');
+    line(offset(q,dir,-24),q,.27);
+    shoot(q,angle(q,prey),46,9,{seek:true,ally:true,pierce:1,v:605,leaf:true})
+   }
+  }
+  hunt(0);after(.36,()=>hunt(1));after(.72,()=>hunt(2))
+ });
+ recipe('阵阵','hourglass','残响沙漏','记录命中位置。短暂延迟后原地再爆，逃出沙漏的敌人也会被回声追击。','orb','#eeb5ff',14,1.75,480,
+ ({pos,after,each,hit,flash,line,burst})=>{
+  const marked=[];
+  flash(pos,140,.49);
+  each(pos,140,e=>{marked.push(e);hit(e,76,14)});
+  for(const side of [-1,1]){
+   const u=offset(pos,pi/2,82*side),v=offset(u,0,49),w=offset(u,pi,49);
+   line(pos,v,.49);line(v,w,.49);line(w,pos,.49)
+  }
+  after(.5,()=>{
+   burst(pos,140,139,14);
+   for(const e of marked)if(e.hp>0&&dist(pos,e)>140+e.r){line(pos,e);hit(e,113,14)}
+  })
+ });
+ recipe('阵律','well','极夜潮井','潮井连收三次，把小怪拖向中心。井口闭合时冰爆击退。','wave','#71dffd',10,2.14,455,
+ ({pos,after,each,hit,flash,burst})=>{
+  function sink(r){
+   flash(pos,r,.32);
+   each(pos,r,e=>{
+    if(!e.boss){e.vx=(pos.x-e.x)*5.3;e.vy=(pos.y-e.y)*5.3}
+    hit(e,42,14)
+   })
+  }
+  sink(195);after(.23,()=>sink(156));after(.46,()=>sink(120));
+  after(.7,()=>burst(pos,113,117,8,230))
+ });
+ recipe('阵灵','lotus','彼岸花','给最多三个目标种花。开花时毒袭周围，若宿主已倒下则返还 2 点生命。','heart','#f0a6de',1,2.06,460,
+ ({g,p,pos,after,flash,line,hit,each})=>{
+  const marked=[];
+  for(let i=0;i<3;i++){
+   const e=g.closest(pos,168,marked.map(q=>q.uid));if(!e)break;
+   marked.push(e);flash(e,33,.6);hit(e,83,1,true)
+  }
+  after(.55,()=>{
+   const seen=new Set();
+   for(const q of marked){
+    if(q.hp<=0){line(q,p,.38);g.heal(2)}
+    for(let i=0;i<3;i++)flash(offset(q,tau*i/3,43),49,.31);
+    each(q,96,e=>{if(!seen.has(e.uid)){seen.add(e.uid);hit(e,145,1,true)}})
+   }
+  })
+ });
+ recipe('律律','aegis','星幕结界','星幕随身抵消至多四枚敌弹。结界收束时，每抵消一枚就增强一层反击。','shield','#71fcff',7,1.83,307,
+ ({g,p,range,after,flash,line,burst})=>{
+  let blocked=0;
+  function screen(step){
+   const r=144;
+   for(let i=0;i<5;i++)line(offset(p,step*.29+i*tau/5,r),offset(p,step*.29+(i+1)*tau/5,r),.26);
+   for(const q of g.shots)if(q.bad&&q.t>0&&blocked<4&&dist(q,p)<=r){
+    q.t=0;blocked++;flash(q,27,.23,'dust')
+   }
+  }
+  screen(0);burst(p,range,89,7);
+  after(.19,()=>screen(1));after(.38,()=>screen(2));
+  after(.55,()=>burst(p,range,99+blocked*24,7,172))
+ });
+ recipe('律灵','butterfly','逐梦蝶','梦蝶锁住两名敌人。短暂延迟后，引爆期间受到的部分伤害，至多追加 84 点基础威力。','ghost','#d89fff',3,1.67,510,
+ ({g,target,pos,after,line,flash,hit})=>{
+  const other=g.closest(target,248,[target.uid]);
+  for(const e of [target,other])if(e){
+   const hp=e.hp;
+   if(other&&e===target)line(e,other,.62);
+   for(const side of [-1,1])flash(offset(e,-.8,29*side),39,.62);
+   hit(e,75,3,true);
+   after(.61,()=>{
+    if(e.hp<=0)return;
+    line(pos,e,.25,'bolt');flash(e,57,.28,'dust');
+    hit(e,93+min(84,(hp-e.hp)*.42),3,true)
+   })
+  }
+ });
+ recipe('灵灵','parade','百鬼夜行','召来三列灵兽穿行。中列连冲三次，每轮交替突袭左右两翼。','egg','#a4e9fd',11,2.12,468,
+ ({pos,a,after,cut,flash})=>{
+  function charge(i){
+   for(const lane of [0,i%2?-1:1]){
+    const q=offset(pos,a+pi/2,104*lane);
+    const u=offset(q,a,-205),v=offset(q,a,172);
+    flash(u,58,.36,'dust');flash(v,49,.37);
+    cut(u,v,37,86,3,true)
+   }
+  }
+  charge(0);after(.23,()=>charge(1));after(.46,()=>charge(2))
+ });
  function cast(g,o,dt,slot){
-  o.cd-=dt*g.rate()*(g.has(2)?1.18:1)*(g.family(0)>=2?1.12:1);if(o.cd>0)return;
-  const ds=keys(o).map(get).filter(Boolean);if(!ds.length)return;
-  const target=g.closest(g.p,Math.max(...ds.map(d=>d.range))*(1+.07*(o.star-1))*(g.has(1)?1.17:1)+20);if(!target)return;
-  let any=false,mul=(ds.length>1?Math.min(.91,2.25/ds.length):1)*(g.has(4)?1.18:1)*(g.family(0)>=4?1.2:1);
-  for(const d of ds)any=execute(g,d,o.star,mul)||any;
-  if(!any)return;
-  g.attackPose(slot,o.id,angle(g.p,target));o.cd=(ds.length>1?Math.max(...ds.map(d=>d.cd))*.88:ds[0].cd)*(g.has(5)&&o.star===4?.85:1);
-  if(ds.length>1)fusionEffect(g,ds,o,target);
+  if(g.view!=='play')return;
+  if(o.combo)advanceEchoes(g,o);
+  o.cd-=dt*g.rate()*(g.has(2)?1.18:1);
+  if(o.cd>0)return;
+  const f=o.combo?fusionProfile(o.combo):null,d=f||get(o.skill);
+  if(!d)return;
+  const melee=f&&f.pair.startsWith('刃')&&g.has(20);
+  const range=d.range*(f?1:1+.07*(o.star-1))*(g.has(1)?1.17:1)*(melee?1.25:1);
+  const target=g.closest(g.p,range+(f?0:20));
+  if(!target)return;
+  const mul=g.has(4)?1.18:1;
+  if(f){
+   castFusion(g,o,f,target,mul*(g.has(0)?1.13:1)*(g.has(3)?1.18:1)*(melee?1.45:1),range)
+  }else if(!execute(g,d,o.star,mul))return;
+  g.attackPose(slot,o.id,angle(g.p,target));o.cd=cooldown(g,o);
   if(g.has(6)&&(++g.skillCasts%5===0))g.blast(target,95,24,'#ffc29a');
   if(g.has(7)&&o.star===4)g.fire(g.p,angle(g.p,target),21,o.id,{seek:true,pierce:1});
   if(g.has(8)&&(++g.skillStorm%4===0))g.blast(target,150,38,'#f8e196');
-  if(g.has(9)&&ds.length>1)g.blast(target,125,34,'#c9acff');
-  if(g.family(0)>=6&&(++g.skillRes%3===0))g.blast(target,160,50,'#c7ffff')
+  if(g.has(9)&&f)g.blast(target,125,34,'#c9acff')
  }
- return {book,get,keys,name,describe,fusionProfile,eligible,create,label,available,init,restore,options,card,learn,rollShop,ready,fuse,updateLab,completeLab,leaveLab,cast};
+ return {book,recipes,cooldown,get,keys,name,describe,fusionProfile,eligible,create,label,available,init,restore,options,card,learn,rollShop,ready,fuse,updateLab,completeLab,leaveLab,cast};
 })();

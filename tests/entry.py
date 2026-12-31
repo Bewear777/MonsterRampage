@@ -63,7 +63,7 @@ class Pages:
             return route.abort()
         return route.fulfill(path=file)
 
-    def open(self, version='2.4'):
+    def open(self, version='3.1'):
         response = self.page.goto(SITE)
         assert response.status == 200 and self.page.url == SITE
         assert version in self.page.title(), self.page.title()
@@ -263,14 +263,18 @@ def upgrade(browser, previous):
         assert runtime['mode'] == mode and runtime['who'] == 5 + mode and runtime['diff'] == mode
         for key in ('who', 'diff', 'wave', 'phase', 'route', 'gen', 'order'):
             assert runtime[key] == cp[key], (mode, key)
-        assert runtime['org'] == [[o['id'], o['star']] for o in cp['org']]
+        assert sorted(x[1] for x in runtime['org']) == sorted(o['star'] for o in cp['org'])
+        assert p.evaluate('game.weapons.length>0&&game.org.every(o=>Skills.eligible(game).some(d=>d.key===o.skill))')
         shot(p, 'upgrade-' + slots[mode])
         camp(p)
         now = stored(p)
         for key, value in old.items():
-            assert now[key] == (mode if key == 'mode' else value), (mode, key)
+            if key in slots and now[key].get('skillSchema')==2:
+                assert all(now[key][k]==value[k] for k in ('who','wave','diff','gen','gold','phase','order'))
+            else:
+                assert now[key] == (mode if key == 'mode' else value), (mode, key)
     site.close()
-    print('PASS 2.2 to 2.4, all three real slots, equipment, gene, evolution, mute, volume and shake', flush=True)
+    print('PASS 2.2 to 3.1, all three real slots, equipment, gene, evolution, mute, volume and shake', flush=True)
 
 
 def new_squad(p, click, last=12):

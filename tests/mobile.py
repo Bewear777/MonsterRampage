@@ -227,21 +227,21 @@ def landscape(page):
     resize(page,844,390,side,bottom)
     page.tap('.actions [data-do=back]')
     page.wait_for_function("game.view==='play' && game.t>" + str(paused))
-    # Fixture with a guaranteed merge followed by a different organ, sale and save restoration.
-    page.evaluate("""game.gold=80;game.rollShop();game.bag[1].id=(game.org[0].id+1)%15;game.shopUpdate()""")
-    for selector in ['.shop', '.store', '[data-do=next]', '.outfit']:
+    # Fixture with an upgrade followed by a matching weapon, sale and save restoration.
+    page.evaluate("""game.gold=80;game.rollShop();game.shopUpdate()""")
+    for selector in ['.shop', '.weaponStock', '[data-do=next]', '.outfit']:
         bounds(page, selector, side, side, bottom)
     def preview():
         return page.evaluate("document.querySelector('.outfit').toDataURL()")
 
     base = preview()
-    page.tap('[data-do="buy:0"]')
+    page.tap('[data-do="weaponUp:0"]')
     merged = preview()
-    assert page.evaluate("game.org[0].star===2") and base != merged
-    page.tap('[data-do="buy:1"]')
+    assert page.evaluate("game.weapons[0].star===2") and base != merged
+    page.tap('[data-do="weaponBuy:0"]')
     assert merged != preview()
-    page.tap('[data-do="sell:1"]')
-    page.tap('[data-do="sellOk:1"]')
+    page.tap('[data-do="weaponInfo:1"]')
+    page.tap('[data-do="weaponSell:1"]')
     assert merged == preview()
     page.reload()
     # No fullscreen or lock API on this resume.
@@ -278,10 +278,10 @@ def new_hero_runs(page):
         if mode == 1:
             page.wait_for_function("game?.view==='evolve'")
             page.locator('[data-do^="select:"]').first.tap()
-            # No skip tap. Wait for the close-up to return control to the gene picker.
-            page.wait_for_function("game.view==='gene'")
+            # No skip tap. Wait for the close-up to return control to the mixed draft.
+            page.wait_for_function("game.view==='skillLearn'")
             page.locator('#cinema').wait_for(state='hidden')
-            page.locator('[data-do^="select:"]').first.tap()
+            page.locator('[data-do^="skillPick:"]').first.tap()
         page.wait_for_function("game?.view==='play' && game.t>0")
         assert page.evaluate("[game.who,game.mode,gameScreen.full]") == [who, mode, False]
         page.tap('[data-do=skill]')

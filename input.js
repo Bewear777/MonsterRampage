@@ -1,7 +1,7 @@
 function setupHUD(){
  let g=game;html('hud','<div class="life"><div class="avatar">'+heroPic(g.who,g.route)+'<b>Lv.'+g.level+'</b></div><div class="meters"><div class="meter hp"><i id="hp"></i><span id="health"></span></div><div class="meter xp"><i id="xp"></i></div><div class="meter fury"><i id="fury"></i></div></div></div>'+
  '<div class="clock"><div>'+g.head+'</div><b id="timer">0:00</b></div><div class="tools">'+coin('<span id="coinsNow">'+g.gold+'</span>')+round('audio',profile.audio?'sound':'mute','声音')+round('pause','pause','暂停')+'</div>'+
- '<div class="gear skillHud">'+ids(4).map(i=>{const o=g.org[i];return o?'<span class="skillHudSlot '+(o.combo?'advanced':'')+'" title="'+Skills.name(o)+'"><img src="'+organArt(o.id)+'" alt="'+Skills.name(o)+'"><i id="skillCharge'+i+'"></i><small>'+(o.combo?'融合':Skills.name(o).slice(0,4))+' · '+o.star+'</small></span>':'<span class="skillHudSlot empty"><b>空</b></span>'}).join('')+'</div>'+
+ '<div class="gear skillHud">'+ids(4).map(i=>{const o=g.org[i];return o?'<span class="skillHudSlot '+(o.combo?'advanced':'')+'" title="'+Skills.name(o)+'"><img src="'+organArt(o.id)+'" alt="'+Skills.name(o)+'"><i id="skillCharge'+i+'"></i><small>'+(Skills.name(o).slice(0,4))+' · '+o.star+'</small></span>':'<span class="skillHudSlot empty"><b>空</b></span>'}).join('')+'</div>'+
  (g.grade?'<div class="bossbar"><div class="meter"><i id="bossHp"></i><span id="bossName">'+bossNames[g.foe]+'</span></div></div>':'')+
  '<div class="helpbar">WASD 移动　空格 冲刺　E 技能　Esc 暂停</div>');
  html('controls',btn('dash',ico('dash')+'<b>冲刺</b><i id="dc"></i>','action')+btn('skill',ico(parts[beasts[g.who][9]][4])+'<b>'+(profile.autoSkill?'自动大招':'专属技')+'</b><i id="sc"></i>','action big'));
@@ -11,7 +11,7 @@ function hud(){
  let g=game,p=g.p,pct=(i,r)=>{if(el(i))el(i).style.width=clamp(r*100,0,100)+'%'};
  pct('hp',p.hp/g.maxhp);pct('xp',g.rush?(g.round+1)/8:g.xp/g.need);pct('fury',p.rage>0?p.rage/(g.has(28)?9:5):p.fury/100);
  el('health').textContent=Math.ceil(p.hp)+' / '+g.maxhp+(p.shield>0?'  +'+Math.ceil(p.shield):'');
- for(let i=0;i<g.org.length;i++){const o=g.org[i],n=el('skillCharge'+i);if(n){const cd=max(...Skills.keys(o).map(k=>Skills.get(k).cd));n.style.height=clamp(o.cd/cd,0,1)*100+'%'}}
+ for(let i=0;i<g.org.length;i++){const o=g.org[i],n=el('skillCharge'+i);if(n){const cd=Skills.cooldown(g,o);n.style.height=clamp(o.cd/cd,0,1)*100+'%'}}
  if(el('coinsNow'))el('coinsNow').textContent=g.gold;
  el('timer').textContent=g.timer<0?'狂暴':time(Math.ceil(g.timer));
  if(g.boss){pct('bossHp',g.boss.hp/g.boss.max);el('bossName').textContent=bossNames[g.foe]+'  '+max(0,Math.ceil(g.boss.hp/g.boss.max*100))+'%'}
@@ -102,12 +102,22 @@ function handle(cmd){
  if(a==='status'){g.go('status');return}
  if(a==='select'){g.choose(i);return}
  if(a==='swap'&&g.view==='replace'){g.gainGene(g.pending,i);return}
- if(a==='cancelSwap'){g.go('gene');return}
- if(a==='geneRoll'){g.refreshGene();return}
- if(a==='skip'){g.gold+=5;g.advance();return}
+ if(a==='cancelSwap'&&g.view==='replace'){g.go('skillLearn');return}
+ if(a==='mutation'){g.pickMutation(i);return}
+ if(a==='draftRoll'){g.refreshDraft();return}
  if(a==='next'){g.next();return}
- if(a==='roll'){if(g.gold>=g.fee){g.gold-=g.fee;g.rollShop();g.shopUpdate()}return}
- if(a==='buy'){g.buy(i);return}
+ if(g?.view==='shop'){
+  if(a==='shopTab'){g.shopTab=i;g.go('shop');return}
+  if(a==='roll'){if(g.gold>=g.fee){g.gold-=g.fee;g.rollShop();g.shopUpdate()}return}
+  if(a==='buy'){g.buy(i);return}
+  if(a==='weaponInfo'&&g.weapons[i]){weaponDetail(g,i);return}
+  if(a==='weaponBuy'||a==='weaponUp'||a==='weaponSell'){
+   if(a==='weaponSell'&&activeModal!=='weaponInfo')return;
+   const trade=a==='weaponBuy'?Weapons.buy:a==='weaponUp'?Weapons.upgrade:Weapons.sell;
+   if(!trade(g,i)){note('请检查金币和武器位');return}
+   g.sound('collect');g.shopUpdate();return
+  }
+ }
  if(a==='skillPick'&&g.view==='skillLearn'){g.pickSkill(i);return}
  if(a==='skillForget'&&g.view==='skillReplace'){g.finishSkill(g.pendingSkill,i);return}
  if(a==='skillCancel'&&g.view==='skillReplace'){g.go(g.learnContext==='shop'?'shop':'skillLearn');return}
@@ -120,10 +130,7 @@ function handle(cmd){
  if(a==='skillInfo'&&g.view==='shop'){
   const o=g.org[i];if(!o)return;activeModal='skillInfo';sheet(Skills.name(o),Skills.label(o),lineIcon(organBadge(o.id),o.combo?'高级融合技':'角色技能',Skills.describe(o)),actions(btn('close','返回','btn jade')),'narrow','close');return
  }
- if(a==='sell'){
- let o=g.org[i],c=parts[o.id];activeModal='sell';sheet('器官详情','',lineIcon(organBadge(o.id),c[0]+' '+star(o.star),c[1]+'<br>基础威力 '+Math.round(c[3]*Math.pow(1.64,o.star-1))+' · '+c[2]+' 秒'),actions(btn('close','保留','btn alt'),btn('sellOk:'+i,g.org.length===1?'至少保留一个':'出售 '+coin(4*2**(o.star-1)),'btn',g.org.length===1)),'narrow','close');return
- }
- if(a==='sellOk'){g.sell(i);return}
+
 }
 document.addEventListener('click',e=>{
  let button=e.target.closest('button');if(!button||button.disabled)return;
@@ -179,7 +186,7 @@ window.addEventListener('keydown',e=>{
   if(['Escape','Enter','Space'].includes(k)){e.preventDefault();Evolution.finish()}
   return
  }
- if(k==='Escape'||k==='KeyP'){if(game?.view==='play')openPause();else if(['book','settings','peek','outfit','sell','skillInfo','overwrite'].includes(activeModal))handle('close');else if(game?.view==='research')handle('labLeave');else if(game?.view==='skillReplace')handle('skillCancel');else if(game&&['pause','status','gate'].includes(game.view))handle('back');return}
+ if(k==='Escape'||k==='KeyP'){if(game?.view==='play')openPause();else if(['book','settings','peek','outfit','weaponInfo','skillInfo','overwrite'].includes(activeModal))handle('close');else if(game?.view==='research')handle('labLeave');else if(game?.view==='replace')handle('cancelSwap');else if(game?.view==='skillReplace')handle('skillCancel');else if(game&&['pause','status','gate'].includes(game.view))handle('back');return}
  if(!game&&el('modal').hidden&&k==='Enter'&&document.activeElement?.tagName!=='BUTTON'){awake();handle('start');return}
  if(game?.view==='play'){sticky[k]=true;
  if(['Space','ShiftLeft','ShiftRight'].includes(k))trigger('dash');

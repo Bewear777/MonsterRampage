@@ -6,7 +6,7 @@ const source=['data.js','game.js','encounters.js','terrain.js'].map(name=>readFi
 const tests=String.raw`const assert=require("node:assert/strict");
 let count=0;
 const b={view(){},sound(){},note(){},save(){},discover(){},evolved(){},unlock(){},finish(){},trail:-1};
-assert.deepEqual([beasts.length,genes.length,parts.length,roads.length,mates.length,grafts.length,anomalies.length],[13,72,15,9,13,8,6]);
+assert.deepEqual([beasts.length,genes.length,parts.length,roads.length,mates.length,grafts.length,anomalies.length],[13,82,15,9,13,8,6]);
 for(let i=0;i<72;i++){
  let g=new Run(i%beasts.length,1,b);g.wave=3+i%17;g.route=i%3;g.phase=i%3+1;
  let pool=ids(72).filter(k=>fam(k)===fam(i)&&k!==i);g.gen=[i,...drawN(pool,5)];g.org=ids(6).map(j=>({id:(i+j)%15,star:2,cd:0}));g.pet=(i+1)%mates.length;g.petLv=2;

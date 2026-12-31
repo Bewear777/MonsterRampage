@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const src=['data','skills','game','encounters','terrain'].map(n=>fs.readFileSync(path.join(__dirname,'..',n+'.js'),'utf8')).join('\n');
+const src=['data','skills','weapons','game','encounters','terrain'].map(n=>fs.readFileSync(path.join(__dirname,'..',n+'.js'),'utf8')).join('\n');
 const {Run,Skills,beasts,dist}=Function(src+'\nreturn {Run,Skills,beasts,dist}')();
 const bridge={skillSystem:true,save(){},view(){},sound(){},note(){},discover(){},evolved(){},autoSkill:false,trail:-1,finish(){},record(){}};
 function newRun(w=0,d=1){let g=new Run(w,d,bridge);g.start();return g}
@@ -41,5 +41,5 @@ for(let d=1;d<=2;d++){let h=newRun(7,d);h.wave=8;h.start();h.p.arm=.99;h.p.ifr=0
 console.log('PASS',casts,'skill casts,',pairs,'eligible pair fusions, learning/replacement, lab, save reload, guaranteed chip damage, healing cap');
 const fusionKinds=new Set();
 for(let who=0;who<13;who++)for(let route=0;route<3;route++){const g=new Run(who,1,bridge);g.route=route;for(const x of Skills.eligible(g))for(const y of Skills.eligible(g))if(x.key<y.key)fusionKinds.add(Skills.fusionProfile([x.key,y.key]).style)}
-assert.equal(fusionKinds.size,7);
-let legacy=new Run(5,1,bridge);const old={org:[{id:8,star:4},{id:0,star:3},{id:6,star:2},{id:2,star:2},{id:7,star:1},{id:3,star:1}],stage:'shop'};legacy.route=1;legacy.phase=1;Skills.restore(legacy,old);assert.equal(legacy.org.length,4);assert(legacy.org.every(o=>Skills.eligible(legacy).some(d=>d.key===o.skill)));assert(legacy.bag.every(c=>c.skill===undefined||Skills.eligible(legacy).some(d=>d.key===c.skill)));console.log('PASS all 7 fusion effects, 2.x six-slot migration to four legal skills');
+assert.equal(fusionKinds.size,15);
+let legacy=new Run(5,1,bridge);const old={org:[{id:8,star:4},{id:0,star:3},{id:6,star:2},{id:2,star:2},{id:7,star:1},{id:3,star:1}],stage:'shop'};legacy.route=1;legacy.phase=1;Skills.restore(legacy,old);assert.equal(legacy.org.length,4);assert(legacy.org.every(o=>Skills.eligible(legacy).some(d=>d.key===o.skill)));assert(legacy.bag.every(c=>c.skill===undefined||Skills.eligible(legacy).some(d=>d.key===c.skill)));console.log('PASS all 15 fusion effects, 2.x six-slot migration to four legal skills');

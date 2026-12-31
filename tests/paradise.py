@@ -10,7 +10,7 @@ with sync_playwright() as pw:
     b=pw.chromium.launch(**opts)
     p=b.new_page(viewport={'width':390,'height':844},has_touch=True,is_mobile=True,device_scale_factor=1,ignore_https_errors=url.startswith('https'))
     errs=[];p.on('pageerror',lambda e:errs.append(str(e)))
-    p.goto(url);assert '2.4.1' in p.title()
+    p.goto(url);assert '3.1' in p.title()
     p.tap('[data-do="diff:2"]');p.tap('[data-do=start]');p.wait_for_function("game?.view==='play'")
     p.evaluate("""()=>{cancelAnimationFrame(anim); game.gen=[63];game.en=[];game.allies=[];game.spawnDelay=100;game.p.scd=0;game.p.ifr=200;for(let i=0;i<60;i++)game.spawn(5+i%5,false,game.p.x+230*cos(i*tau/60),game.p.y+180*sin(i*tau/60));}""")
     p.tap('#controls [data-do=skill]')

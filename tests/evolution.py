@@ -69,7 +69,8 @@ def level(p, n):
 
 
 def first_choice(p):
-    p.locator('[data-do^="select:"]').first.tap()
+    assert p.locator('.skillChoices .card').count()==4
+    p.locator('[data-do^="mutation:"]').first.tap()
 
 
 def run(browser):
@@ -105,10 +106,10 @@ def run(browser):
         assert p.evaluate('window.draws>0')
     shot(p,'rush')
     advance(p)
-    assert p.evaluate("game.view==='gene'&&game.phase===1&&game.route===0&&profile.ev.includes(30)")
+    assert p.evaluate("game.view==='skillLearn'&&game.phase===1&&game.route===0&&profile.ev.includes(30)")
     first_choice(p)
     p.wait_for_function("game.view==='play'&&game.t>0")
-    assert p.evaluate("game.gen.length===1 && game.p.scd===0 && audioCtx?.state==='running'")
+    assert p.evaluate("game.gen.length+Object.keys(game.mutations).length===1 && game.p.scd===0 && audioCtx?.state==='running'")
     p.tap('#hud [data-do=pause]')
     p.tap('#modal [data-do=home]')
     p.set_viewport_size({'width':390,'height':844})
@@ -121,6 +122,7 @@ def run(browser):
     choose(p,1)
     check(p,True,1)
     advance(p,True)
+    first_choice(p)
     assert p.evaluate("game.view==='play' && game.phase===1 && game.route===1")
     p.tap('#controls [data-do=skill]')
     assert p.evaluate('game.p.scd>0')
@@ -132,6 +134,7 @@ def run(browser):
     check(p,False,2)
     shot(p,'short')
     advance(p)
+    first_choice(p)
     assert p.evaluate("game.view==='play' && game.phase===2 && game.route===1")
     p.emulate_media(reduced_motion='no-preference')
     p.set_viewport_size({'width':844,'height':390})
@@ -153,8 +156,8 @@ def run(browser):
     assert p.evaluate("game.view==='cinema'&&music.paused")
     p.evaluate("delete document.hidden; document.dispatchEvent(new Event('visibilitychange'))")
     advance(p)
-    assert p.evaluate("game.view==='pause'&&game.phase===3")
-    p.tap('.actions [data-do=back]')
+    assert p.evaluate("game.view==='skillLearn'&&game.phase===3")
+    first_choice(p)
     p.tap('#controls [data-do=dash]')
     assert p.evaluate("game.view==='play'&&game.p.dcd>0&&effectMixer.level>0")
     assert not errors,errors[:3]

@@ -36,18 +36,20 @@ class Run{
  constructor(who,diff,bridge){
  this.bridge=bridge;this.skillSystem=!!bridge.skillSystem;this.who=who;this.diff=diff;this.wave=1;this.endless=false;this.mod=-1;this.cleared=0;this.foes=[0,1,2,3];this.round=0;this.rush=false;this.order=[];this.finds=0;this.level=1;this.xp=0;this.gold=8;this.kills=0;this.sec=0;this.points=0;
  let b=beasts[who];this.p={x:W/2,y:H/2,hp:b[7],base:b[7],shield:0,speed:b[8],r:19,dx:1,dy:0,walk:false,ifr:0,dash:0,dcd:0,scd:0,fury:0,rage:0,hit:0};
- this.p.atk=0;this.p.rate=0;this.p.arm=0;this.p.mag=0;this.p.haste=1;
- this.org=[{id:b[9],star:1,cd:0}];this.gen=[];this.grafts=[];this.route=-1;this.phase=0;this.pet=-1;this.petLv=0;this.extra=0;this.trial=false;this.quest=-1;this.queue=[];this.pays=0;this.bag=[];this.discovery=[];this.uid=0;this.view='new';if(this.skillSystem)Skills.init(this);this.clear()
+ this.p.atk=0;this.p.rate=0;this.p.arm=0;this.p.mag=0;this.p.haste=1;this.mutations={};
+ this.org=[{id:b[9],star:1,cd:0}];this.gen=[];this.grafts=[];this.route=-1;this.phase=0;this.pet=-1;this.petLv=0;this.extra=0;this.trial=false;this.quest=-1;this.queue=[];this.pays=0;this.bag=[];this.discovery=[];this.uid=0;this.view='new';this.prismCredits=0;
+ if(this.skillSystem){Skills.init(this);Weapons.init(this)}
+ this.clear()
  }
  clear(){this.en=[];this.shots=[];this.drops=[];this.circles=[];this.allies=[];this.fx=[];this.texts=[];this.traps=[];this.clock={};this.boss=null;this.jam=-1;this.jt=0;this.dashHit=new Set();
  this.shake=0;this.kickTime=0;this.kickAngle=0;this.nextKick=0;this.impacts=[];
- this.lab=null;this.labUsed=false;this.labPicks=[];this.skillCasts=0;this.skillStorm=0;this.skillRes=0;this.healSpent=0;this.sprouts=[];this.waterDrop=null;this.leafSteps=0;this.nextConduit=0;this.honeyGlow=0;
- this.nextCue=Object.create(null);this.holdUntil=0;this.nextPose=0;this.nextMark=0
+ this.lab=null;this.labUsed=false;this.labPicks=[];this.skillCasts=0;this.skillStorm=0;this.healSpent=0;this.sprouts=[];this.waterDrop=null;this.leafSteps=0;this.nextConduit=0;this.honeyGlow=0;
+ this.healLabel=null;this.nextCue=Object.create(null);this.holdUntil=0;this.nextPose=0;this.nextMark=0
  }
  get difficulty(){if(this.skillSystem)return this.diff===1&&this.wave<=2?skillStandardOpening:this.diff===2&&this.wave<=3?skillNightmareOpening:skillPressure[this.diff];return this.diff===1&&this.wave<=2?standardOpening:this.diff===2&&this.wave<=3?nightmareOpening:(difficultyTuning[this.diff]||difficultyTuning[1])}
  get need(){return 23+this.level*8}
- get maxhp(){return this.p.base+(this.has(31)?32:0)+(this.has(34)?55:0)}
- get speed(){return min(465,this.p.speed*(1+(this.mod===2?.18:0)+(this.has(41)?.1:0)+(this.has(52)?.12:0)+(this.p.rage>0?.16:0)+(this.has(64)&&this.p.hp<=this.maxhp*.7?.15:0)))}
+ get maxhp(){return this.p.base+10*this.stack(77)+(this.has(31)?32:0)+(this.has(34)?55:0)}
+ get speed(){return min(465,this.p.speed*(1+.04*this.stack(75)+(this.mod===2?.18:0)+(this.has(41)?.1:0)+(this.has(52)?.12:0)+(this.p.rage>0?.16:0)+(this.has(64)&&this.p.hp<=this.maxhp*.7?.15:0)))}
  get grade(){return this.wave%5===0}
  get bossId(){return Math.floor((this.wave-1)/5)%4}
  get mode(){return this.endless?2:this.rush?1:0}
@@ -60,25 +62,42 @@ class Run{
  extend(){
  if(this.view!=='won'||this.rush||this.endless)return;
  this.endless=true;this.cleared=20;this.xp=min(this.xp,this.need-1);this.bridge.record?.(20,this.diff);
- this.queue=['boss','prism','anomaly','shop'];this.advance()
+ if(this.skillSystem)this.prismCredits++;
+ this.queue=this.skillSystem?['boss','anomaly','shop']:['boss','prism','anomaly','shop'];this.advance()
  }
  beginRush(){
  this.rush=true;this.wave=5;this.level=5;this.p.base+=12;this.p.hp=this.maxhp;this.gold=20;
  this.order=ids(4).flatMap(i=>rand()<.5?[i,i+4]:[i+4,i]);
  if(this.skillSystem){this.org.forEach(o=>o.star=2);this.org.push(Skills.create(this.who*10+2,2))}else{this.org[0].star=2;for(let id of drawN([2,4,6,7,8,9,11,13].filter(i=>!this.own(i)),2))this.org.push({id,star:2,cd:0})}
- this.queue=['evolve','gene','launch'];this.advance()
+ this.queue=this.skillSystem?['evolve','launch']:['evolve','gene','launch'];this.advance()
  }
  get name(){return this.route===-1?beasts[this.who][0]:beasts[this.who][11][this.route][0]}
  get cfg(){return this.who*3+this.route}
  get dc(){return max(.42,2.45*(this.mod===0?.6:1)*(this.who===3?.75:this.who===6?.8:1)*(this.graft(20)?.5:1)*(this.evo(18)?1-.1*this.phase:1)*(this.graft(0)?.7:1)*(this.has(49)?.5:1)*(this.evo(0)?1-.12*this.phase:1))}
  get sc(){return max(1.05,[7.6,10,12,10,8,8,7,10,7.5,10,8.2,8.5,9][this.who]*(this.graft(22)?.5:1)*this.p.haste*(this.has(40)?.75:1)*(this.has(49)?.5:1))}
- has(n){return this.gen.includes(n)&&this.jam!==n}
+ // Rare traits use six replaceable slots. Basic stacks are separate and
+ // derived stats are recalculated on read, never reapplied on restore.
+ stack(i){return this.mutations[i]||0}
+ mutate(i){
+  if(!Number.isInteger(i)||i<basicStart||i>=genes.length||this.stack(i)>=genes[i][2])return false;
+  this.mutations[i]=this.stack(i)+1;
+  if(i===77)this.p.hp=min(this.maxhp,this.p.hp+10);
+  return true
+ }
+ restoreMutations(saved){
+  this.mutations={};
+  for(let i=basicStart;i<genes.length;i++){
+   const amount=saved?.[i];
+   if(Number.isInteger(amount)&&amount>0)this.mutations[i]=min(amount,genes[i][2])
+  }
+  this.p.hp=min(this.maxhp,this.p.hp)
+ }
+ has(n){return n>=basicStart?this.stack(n)>0:this.gen.includes(n)&&this.jam!==n}
  own(n){return this.org.some(o=>o.id===n)}
  graft(n){return this.grafts.includes(n)}
  evo(n){return this.route>=0&&this.cfg===n}
- family(k){return this.gen.filter(v=>fam(v)===k&&this.jam!==v).length}
- damage(){let p=this.p;return (this.field?.power>0?1.24:1)*(this.mod===3?1.5:1)*(1+p.atk+this.phase*.14+(this.has(22)?.18:0)+(this.has(25)?.65:0)+(this.has(27)?.75:0)+(this.has(56)?min(.6,Math.floor(this.gold/5)*.04):0)+(this.family(2)>=4?min(.6,(this.wkills||0)*.01):0)+(this.graft(5)?.45:0)+(this.has(64)&&p.hp>this.maxhp*.7?.35:0)+(this.has(67)&&p.shield>0?.45:0))*(p.rage>0?1.55:1)*[1.23,1,.95][this.diff]}
- rate(){let p=this.p;return (this.mod===2?1.45:1)*(1+p.rate+(this.has(21)?.2:0)+(this.family(4)>=2?.18:0)+(this.graft(8)?.35:0)+(this.has(69)?.3:0)+(this.overdrive>0?.72:0)+(p.hp<this.maxhp/2?((this.has(24)?.55:0)+(this.family(2)>=2?.35:0)):0)+(p.rage>0?.67:0)+(this.family(4)>=6&&this.t%7<3?.9:0))*(this.has(25)?.82:1)}
+ damage(){let p=this.p;return (this.field?.power>0?1.24:1)*(this.mod===3?1.5:1)*(1+p.atk+this.phase*.14+(this.has(22)?.18:0)+(this.has(25)?.65:0)+(this.has(27)?.75:0)+(this.has(56)?min(.6,Math.floor(this.gold/5)*.04):0)+.07*this.stack(79)+(this.graft(5)?.45:0)+(this.has(64)&&p.hp>this.maxhp*.7?.35:0)+(this.has(67)&&p.shield>0?.45:0))*(p.rage>0?1.55:1)*[1.23,1,.95][this.diff]}
+ rate(){let p=this.p;return (this.mod===2?1.45:1)*(1+p.rate+(this.has(21)?.2:0)+.07*this.stack(80)+(this.graft(8)?.35:0)+(this.has(69)?.3:0)+(this.overdrive>0?.72:0)+(p.hp<this.maxhp/2&&this.has(24)?.55:0)+(p.rage>0?.67:0))*(this.has(25)?.82:1)}
  go(view){this.view=view;this.bridge.view(view)}
  sound(key){this.bridge.sound(key)}
  notice(s){this.bridge.note(s)}
@@ -136,15 +155,31 @@ class Run{
  let text={x:e.x-14+rand()*28,y:e.y-(e===this.p?86:e.boss?103:36),s,c,size,t:.71,critical};
  if(this.texts.length<70){this.texts.push(text);if(typeof s==='number')e.label=text}
  }
- heal(n){let p=this.p;n=Math.min(this.maxhp-p.hp,n*this.difficulty.heal*(this.family(3)>=2?1.35:1));if(this.skillSystem&&this.diff>0&&this.view==='play'){n=min(n,max(0,this.maxhp*(this.diff===1?.36:.23)-this.healSpent));this.healSpent+=n}if(n<=0)return;p.hp+=n;this.pop(p,'+'+Math.ceil(n),'#8aff80');if(this.view==='play'&&this.family(3)>=4)this.blast(p,138,20+n,'#6cffab')}
- shield(n){this.p.shield=min(this.maxhp*this.difficulty.shieldCap,this.p.shield+n*this.difficulty.shield*(this.family(3)>=2?1.35:1))}
+ heal(n){
+  const p=this.p;
+  n=min(this.maxhp-p.hp,n*this.difficulty.heal);
+  if(this.skillSystem&&this.diff>0&&this.view==='play')
+   n=min(n,max(0,this.maxhp*(this.diff===1?.36:.23)-this.healSpent));
+  if(n<=0)return;
+  if(this.skillSystem&&this.diff>0&&this.view==='play')this.healSpent+=n;
+  p.hp+=n;
+  // A single piercing shot can drain dozens of enemies in one frame.
+  const label=this.healLabel;
+  if(label&&label.t>.45){
+   label.total+=n;label.s='+'+Math.ceil(label.total)
+  }else if(this.texts.length<70){
+   this.pop(p,'+'+Math.ceil(n),'#8aff80');
+   this.healLabel=this.texts[this.texts.length-1];this.healLabel.total=n
+  }
+ }
+ shield(n){this.p.shield=min(this.maxhp*this.difficulty.shieldCap,this.p.shield+n*this.difficulty.shield)}
  tick(key,dt,gap,fn){let n=(this.clock[key]??.36)-dt;if(n<=0){n=gap;fn()}this.clock[key]=n}
  start(){
- this.bridge.save();this.clear();
+ this.bridge.save();this.clear();if(this.weapons)Weapons.reset(this);
  this.field=new Encounters();this.terrain=new Terrain(this.bossId);
  this.pulses=[];this.swing=0;this.nextArc=0;this.nextBloom=0;this.evading=0;this.cast=0;
  this.overdrive=0;this.sink=null;this.garden=null;this.shower=0;this.dodged=false;this.cache=null;this.found=false;this.t=0;this.limit=(30+(this.wave%5)*2)*(this.has(58)?.8:1);
- this.timer=this.grade?60:this.limit;this.wkills=0;this.combo=0;this.hits=0;this.bites=0;this.mateHits=0;this.split=0;this.lastHunt=0;this.spawnDelay=.18;this.revives=(this.has(38)?1:0)+(this.family(3)>=6?1:0)+(this.family(2)>=6?1:0);
+ this.timer=this.grade?60:this.limit;this.wkills=0;this.combo=0;this.hits=0;this.bites=0;this.mateHits=0;this.split=0;this.lastHunt=0;this.spawnDelay=.18;this.revived=false;
  Object.assign(this.p,{x:this.grade?W/2-132:W/2,y:this.grade?H/2+68:H/2,ifr:1.55,dash:0,dcd:0,scd:0,rage:this.has(43)?5:0,walk:false,hit:0,r:this.has(34)?23:19});
  this.p.shield=min(this.p.shield,this.skillSystem&&this.diff>0?this.maxhp*this.difficulty.shieldCap:40);this.shield((this.has(30)?22:0)+(this.graft(1)?35:0)+(this.who===7?22:0)+(this.graft(17)?30:0)+(this.graft(10)?55:0)+(this.has(67)?40:0));this.org.forEach(o=>o.cd=.12);
  if(this.grade){this.boss=this.spawn(bossModel(this.foe),false,W/2+166,H/2-32);this.timer=60}
@@ -159,7 +194,7 @@ class Run{
  });
  if(this.graft(14))for(let j=0;j<2;j++)this.ally(23,999,11,1.23);
  if(this.pet>=0)this.ally(this.pet,999,20+this.pet,1+(this.petLv-1)*.52);
- for(let i=0;i<Number(this.has(10))+Number(this.has(15))+Number(this.has(16))+(this.graft(2)?2:0)+(this.family(1)>=4?2:0);i++)this.ally(this.graft(2)?4:this.who,999,3,.83);
+ for(let i=0;i<Number(this.has(10))+Number(this.has(15))+Number(this.has(16))+(this.graft(2)?2:0);i++)this.ally(this.graft(2)?4:this.who,999,3,.83);
  if(this.has(12)){this.ally(this.who,12);this.ally(this.who,12)}
  this.queue=[];this.go('play');this.sound('begin');this.notice(this.grade?bossNames[this.foe]+' 来袭！':(this.mod>=0?anomalies[this.mod][0]:worlds[this.bossId])+'  ·  '+this.scene)
  }
@@ -204,20 +239,24 @@ class Run{
  hit(e,n,kind=-1,fromAlly=false){
  if(!e||e.hp<=0||this.view!=='play')return;
  let p=this.p,d=n*this.damage()*(this.has(29)&&e.boss?1.65:1);let primary=kind!==-1;
- if(fromAlly){d*=(this.has(11)?1.4:1)*(this.has(19)?2:1)*(this.family(1)>=2?1.35:1);if(this.has(14)){e.slow=1.6;e.burn=2}this.mateHits++;if((this.has(15)||this.own(5)&&(this.own(3)||this.own(11)))&&this.mateHits%6===0)this.heal(2)}
+ if(fromAlly){d*=(this.has(11)?1.4:1)*(this.has(19)?2:1);if(this.has(14)){e.slow=1.6;e.burn=2}this.mateHits++;if((this.has(15)||this.own(5)&&(this.own(3)||this.own(11)))&&this.mateHits%6===0)this.heal(2)}
  if(this.who===5&&e.slow>0)d*=1.3;
  if(this.who===8&&e.hp<e.max*.4)d*=1.6;
  if(this.graft(15)&&e.slow>0)d*=1.35;
  if(this.graft(18)&&dist(p,e)<180)d*=1.55;
  if(this.graft(23)&&e.boss)d*=1.45;
  if(this.graft(15)&&primary)e.slow=1.8;
+ // Rage already includes 1.55× in damage(). Never compound it with a roll.
+ const chance=primary?this.stack(76)*.06:0;
+ const crit=primary&&(p.rage>0||chance>0&&rand()<chance);
+ if(crit&&p.rage<=0)d*=1.55;
  if(primary){
  if(kind===7)this.terrain.trigger(this,e,true);
- if(kind===0||this.who===0||!this.skillSystem&&this.family(0)>=2)this.terrain.trigger(this,e,false)
+ if(kind===0||this.who===0)this.terrain.trigger(this,e,false)
  }
  if(kind===1)e.venom=2.1;
  if(kind===8)e.slow=2;
- if(kind===0||primary&&(this.who===0||!this.skillSystem&&this.family(0)>=2)){e.burn=2;e.fire=max(e.fire||0,n*.14)}
+ if(kind===0||primary&&this.who===0){e.burn=2;e.fire=max(e.fire||0,n*.14)}
  if(kind===5&&++this.bites%2===0)this.heal(2);
  if(primary&&this.has(24)&&p.hp<this.maxhp*.5&&this.hits%5===4)this.heal(1.4);
  if(e.boss){
@@ -226,11 +265,12 @@ class Run{
  if(e.guard>0)d*=.16;
  else if(e.hp>e.max*.5&&e.hp-d<=e.max*.5){e.guard=2.7;e.act=min(e.act,.64);this.fxAt(e,'#ff4e3a',153,.67);this.radial(e,14,18,14,{bad:true,v:192});this.notice('首领暴怒 · 留意弹幕')}
  }
+ // Only direct, non-companion attacks drain. Ignore excess overkill,
+ // execute bonuses and secondary effects, then apply normal healing limits.
+ const drain=primary&&!fromAlly?this.stack(73):0;
+ if(drain&&p.hp>0&&d>0)this.heal(min(e.hp,d)*drain*.01);
  e.hp-=d;e.blink=.106;
  if(this.has(29)&&!e.boss&&e.hp<e.max*.35)e.hp=0;
- // The existing 1.55x rage multiplier is the guaranteed critical bonus.
- // Neither the proc nor its presentation rolls a second damage multiplier.
- const crit=primary&&p.rage>0;
  if(d>0&&(primary||n>18||e.boss&&e.hp<=0))this.contact(e,kind,crit);
  if(primary||n>18){
  const mark=crit&&this.t>=this.nextMark;
@@ -258,7 +298,6 @@ class Run{
  if(e.venom>0&&e.burn>0&&!(e.react>0)){e.react=.9;this.react(e,0)}
  if(kind===7&&(e.slow>0||e.freeze>0)&&!(e.frost>0)){e.frost=.8;this.react(e,1)}
  if(!this.skillSystem&&this.has(0)&&this.hits%5===0)this.blast(e,79,18,'#ff9827');
- if(fromAlly&&this.family(1)>=6)this.blast(e,72,17,'#ffffb3')
  }
  }
  react(e,k){
@@ -277,11 +316,16 @@ class Run{
  this.nextBloom=this.t+1.8;
  this.aura(e,112,7,1,1.42,.16)
  }
- this.blast(e,105,(!this.skillSystem&&this.family(0)>=4?2:1)*(k?37:30),k?'#74f8ff':'#ffb645');this.pop(e,k?'碎冰':'爆燃',k?'#b9ffff':'#ffd468',19);if(!this.discovery.includes(k)){this.discovery.push(k);this.notice('发现联动 · '+lore[k][0])}}
+ this.blast(e,105,k?37:30,k?'#74f8ff':'#ffb645');this.pop(e,k?'碎冰':'爆燃',k?'#b9ffff':'#ffd468',19);if(!this.discovery.includes(k)){this.discovery.push(k);this.notice('发现联动 · '+lore[k][0])}}
  blast(a,r,d,c,k=-1,knock=0){this.fxAt(a,c,r,.38);for(let e of this.en){if(e.hp<=0||dist(a,e)>r+e.r)continue;this.hit(e,d,k);if(knock&&!e.boss){let t=angle(a,e);e.vx=cos(t)*knock;e.vy=sin(t)*knock}}}
  hurt(n,enemy){
  let p=this.p;if(p.ifr>0||p.dash>0||p.rage>0&&this.has(28)&&(!this.skillSystem||this.diff===0)||this.view!=='play')return;
- let arm=p.arm+(this.evo(22)?.08*this.phase:0)+(this.graft(19)?.18:0)+(this.has(33)?.14:0)+(this.has(19)?.18:0)+(this.evo(1)?this.phase*.095:0)+(this.evo(7)?min(this.phase*.12,this.gold*.005):0);
+ // Passive evasion never triggers the rewards reserved for dash timing.
+ const avoid=this.stack(72)*.03;
+ if(avoid>0&&rand()<avoid){
+  p.ifr=this.difficulty.ifr;this.pop(p,'闪避','#abfcff',20);this.fxAt(p,'#abfcff',48,.24);return
+ }
+ let arm=p.arm+.03*this.stack(78)+(this.evo(22)?.08*this.phase:0)+(this.graft(19)?.18:0)+(this.has(33)?.14:0)+(this.has(19)?.18:0)+(this.evo(1)?this.phase*.095:0)+(this.evo(7)?min(this.phase*.12,this.gold*.005):0);
  n*=(1+.018*min(this.heat,40)+.009*max(0,this.heat-40))*(this.mod===3?1.35:1)*this.difficulty.damage*(1-min(this.skillSystem&&this.diff>0?(this.diff===1?.46:.34):.73,arm))*(this.has(27)?1.3:1)*(this.graft(5)?1.15:1)*(this.skillSystem&&this.diff>0&&p.rage>0&&this.has(28)? .72:1);
  let s=min(p.shield,n*(this.skillSystem&&this.diff>0?(this.diff===1?.67:.48):1));p.shield-=s;n=Math.ceil(n-s);p.hp-=n;p.hit=.26;p.ifr=this.difficulty.ifr;
  this.incoming=enemy?angle(enemy,p):Math.atan2(-p.dy,-p.dx);
@@ -293,10 +337,15 @@ class Run{
  if(this.has(35))for(let i=0;i<(this.has(34)?3:1);i++)this.ally(this.who,6);
  if(this.has(37)){this.radial(p,14,32,9);this.blast(p,123,40,'#ffda67')}
  if(this.has(17))this.seekers(4,38,1);if(this.evo(14))this.seekers(this.phase+2,29,4);
- if(p.hp<=0){if(this.revives>0){this.revives--;p.ifr=2.8;p.hp=this.maxhp*(this.family(2)>=6?1:.65);this.notice('破茧重生！');this.blast(p,189,72,'#90ffb2',-1,300)}else{p.hp=0;this.finish(false)}}
+ if(p.hp<=0){if(this.has(38)&&!this.revived){this.revived=true;p.ifr=2.8;p.hp=this.maxhp*.65;this.notice('破茧重生！');this.blast(p,189,72,'#90ffb2',-1,300)}else{p.hp=0;this.finish(false)}}
  }
  fire(a,theta,d,k=4,opts={}){if(this.shots.length>380)return;let bad=!!opts.bad;
- this.shots.push({x:a.x,y:a.y,theta,d,k,v:bad?185:465,r:bad?8:k==2?10:6,t:bad?5.8:1.54,pierce:!bad&&this.has(44)?1:0,bounce:!bad&&this.has(42)?2:0,seek:!bad&&this.has(44),seen:[],...opts})}
+ const q={x:a.x,y:a.y,theta,d,k,v:bad?185:465,r:bad?8:k==2?10:6,t:bad?5.8:1.54,pierce:0,bounce:0,seek:!bad&&this.has(44),seen:[],...opts};
+ // Add to the projectile's own counts. Explicit skill values used to erase
+ // these traits (even the bounce skill lost the extra bounces).
+ if(!bad&&!q.blast){if(this.has(44))q.pierce++;if(this.has(42))q.bounce+=2}
+ this.shots.push(q)
+ }
  radial(a,n,d,k=9,opts={}){let t=rand()*tau;for(let j=0;j<n;j++)this.fire(a,t+j*tau/n,d,k,opts)}
  seekers(n,d,k){this.radial(this.p,n,d,k,{seek:true,v:373,ally:true,t:2.1})}
  aura(pos,r,d,k=1,time=3,wait=0,ally=false){this.circles.push({x:pos.x,y:pos.y,r,d,k,t:time,wait,gap:0,ally})}
@@ -319,6 +368,10 @@ class Run{
   this.notice('灵兽乐园 · 分身 ×2')
  }
  turret(pos,t=6,mul=1){this.ally(2,t,13,mul,{x:pos.x,y:pos.y})}
+ reloadAttacks(){
+  this.org.forEach(o=>o.cd=0);
+  this.weapons?.forEach(o=>o.cd=0)
+ }
  dash(){
  let p=this.p;if(this.view!=='play'||p.dcd>0)return;
  p.dcd=this.dc;p.dash=.197;p.ifr=max(p.ifr,.32);p.ax=p.dx;p.ay=p.dy;this.dashHit.clear();this.perfect=false;
@@ -331,7 +384,7 @@ class Run{
  if(this.evo(16))this.shield(3+this.phase*2);
  if(this.evo(18))this.seekers(2+this.phase,27,7);
  if(this.evo(24))this.bite();
- if(this.has(46))this.org.forEach(o=>o.cd=0);
+ if(this.has(46))this.reloadAttacks();
  if(this.evo(11))for(let j=0;j<this.phase;j++)this.ally(3,5,3,1,offset(p,tau*j/this.phase,24))
  }
  dodge(){if(this.perfect)return;this.perfect=true;this.dodged=true;this.evading=.42;if(this.has(66))this.heal(6);if(this.mod===4){this.heal(10);this.shield(12)}this.rage(30);this.p.ifr=.67;this.pop(this.p,'完美闪避','#ffe869',22);this.blast(this.p,137,32,'#d7fafd',-1,185);if(this.has(26)){this.p.scd=0;this.purge()}}
@@ -380,7 +433,7 @@ class Run{
  }
  if(this.mod===5)this.heal(10);if(this.graft(16))this.radial(p,19,56,8,{pierce:2});
  if(this.has(63))this.summonParadise();
- if(this.has(69))this.org.forEach(o=>o.cd=0);
+ if(this.has(69))this.reloadAttacks();
  if(this.has(13))this.ally(3,7);if(this.has(36))this.shield(22);if(this.graft(3))this.purge()
  }
  // A shared pose may play at most once per beat. Each actual socket
@@ -401,14 +454,14 @@ class Run{
  if(k===0){this.fxAt(p,inkFx[0],range,.29,'fan',{x:e.x,y:e.y});for(let j of this.en)if(dist(j,p)<=range+j.r&&cos(a-angle(p,j))>.37)this.hit(j,d*1.25,k);
  for(let i of this.has(7)?[-.29,0,.29]:[0])this.fire(p,a+i,d*.69,k,{t:.53,pierce:2,r:9,v:403})}
  if(k===1)this.aura(e,91,d,1,2.77);
- if(k===2)shoot(a,{blast:72});if(k===4)shoot(a,{bounce:2+2*Number(this.has(42))});
+ if(k===2)shoot(a,{blast:72});if(k===4)shoot(a,{bounce:2});
  if(k===5||k===6||k===10){this.blast(p,range,d,inkFx[k],k,k===10?262:0)}
  if(k===6&&this.own(9)){
   for(const step of [-.33,0,.33])this.fire(p,a+step,d*.47,9,{pierce:2,v:580});
   this.discoverLink(5,'旋刃飞棘')
  }
  if(k===7)this.chain(p,4,d);
- if(k===8){shoot(a,{pierce:2+Number(this.has(44))});}
+ if(k===8){shoot(a,{pierce:2});}
  if(k===9)this.radial(p,12,d,9,{pierce:1});
  if(k===12)this.aura(e,127,d,k,.15,.65);
  if(k===13)this.turret(p,6.1,power);
@@ -531,11 +584,14 @@ class Run{
  if(!this.skillSystem&&this.has(9))this.orbs(3,dt,0);
  if(this.has(18))every(18,6,()=>{if(this.split++<6)this.ally(this.who,999)});
  if(this.has(32))every(32,3,()=>this.heal(3));
+ const recovery=this.stack(74);
+ if(recovery){
+  this.clock.mending??=3;
+  every('mending',3,()=>this.heal(2*recovery))
+ }
  if(this.has(39))every(39,3,()=>{this.heal(8);this.aura(p,205,20,1,3)});
  if(this.has(45))every(45,5,()=>this.turret(p,5.5));
- if(this.family(4)>=4)every('turret',5,()=>this.turret(offset(p,1.3,36),5.5));
  if(this.has(59))every(59,3,()=>this.radial(p,17,24+min(57,this.gold*.65),9));
- if(!this.skillSystem&&this.family(0)>=6)every('storm',4,()=>{this.blast(p,322,70,'#8beeff',8);this.radial(p,24,51,0)});
  if(this.graft(4))every('fade',7,()=>p.ifr=1.5);
  if(this.graft(6))every('bomb',3,()=>{let e=this.dense();this.aura(e,156,118,12,.1,.48)});
  }
@@ -679,7 +735,7 @@ class Run{
  }}
  this.tryAutoSkill();
  if(this.who>=10)this.meadow(dt,hyp(p.x-prevX,p.y-prevY));
- this.org.forEach((o,slot)=>this.weapon(o,dt,slot));this.spec(dt);this.terrain.update(this,dt);
+ this.org.forEach((o,slot)=>this.weapon(o,dt,slot));if(this.weapons)Weapons.update(this,dt);this.spec(dt);this.terrain.update(this,dt);
  for(let a of this.allies){
  a.t-=dt;a.cd-=dt;a.a+=dt*1.72;
  if(!a.still){let loc=offset(p,a.a,a.paradise?112:64+9*(a.k%4));if(a.paradise){loc.x=clamp(loc.x,X,W-X);loc.y=clamp(loc.y,Y,H-Y)}a.x+=(loc.x-a.x)*dt*6.2;a.y+=(loc.y-a.y)*dt*6.2}
@@ -751,7 +807,7 @@ class Run{
  for(let e of this.en){e.x=clamp(e.x,X-13,W-X+13);e.y=clamp(e.y,Y-17,H-Y+17)}
  for(let o of this.drops){
  o.age+=dt;let d=dist(o,p);
- if(d<137+p.mag+(this.has(41)?140:0)||o.age>6.5||o.magnet){o.magnet=true;let f=min(1,dt*(9+260/(d+15)));o.x+=(p.x-o.x)*f;o.y+=(p.y-o.y)*f;if(d<24){if(!this.rush)this.xp+=o.amt;o.used=true;this.sound('collect')}}
+ if(d<137+p.mag+32*this.stack(81)+(this.has(41)?140:0)||o.age>6.5||o.magnet){o.magnet=true;let f=min(1,dt*(9+260/(d+15)));o.x+=(p.x-o.x)*f;o.y+=(p.y-o.y)*f;if(d<24){if(!this.rush)this.xp+=o.amt;o.used=true;this.sound('collect')}}
  }
  this.drops=this.drops.filter(o=>!o.used);
  for(let a of this.fx)a.t-=dt;this.fx=this.fx.filter(o=>o.t>0);
@@ -771,9 +827,9 @@ class Run{
  endWave(){
  this.jam=-1;if(!this.rush)this.xp+=this.drops.reduce((sum,o)=>sum+o.amt,0)+8;
  
- let interest=min(this.has(57)?12:5,Math.floor(this.gold/(this.has(57)?5:10)))*(this.family(5)>=4?2:1);
+ let interest=min(this.has(57)?12:5,Math.floor(this.gold/(this.has(57)?5:10)));
  let n=(12+(this.rush?28:0)+(this.graft(12)?9:0)+(this.has(70)&&this.dodged?8:0)+Math.floor(this.wave*.52)+Math.floor(this.wkills*.115*this.difficulty.xp)+(this.who===2?5:0)+(this.has(51)?4:0)+interest);
- this.pays=Math.ceil(n*(1+Number(this.has(50))*.2+(this.family(5)>=2?.2:0)+(this.has(55)?.55:0)+(this.has(58)?.6:0)+(this.evo(13)?.14*this.phase:0)));
+ this.pays=Math.ceil(n*(1+Number(this.has(50))*.2+(this.has(55)?.55:0)+(this.has(58)?.6:0)+(this.evo(13)?.14*this.phase:0)));
  if(this.mod===0)this.pays+=16;
  this.cleared=this.rush?this.round+1:this.wave;
  if(this.endless)this.bridge.record?.(this.cleared,this.diff);
@@ -784,7 +840,9 @@ class Run{
  if(!last){while(this.xp>=this.need){this.xp-=this.need;this.level++;this.p.base+=this.skillSystem&&this.diff>0?1:3;this.heal(this.skillSystem&&this.diff>0?2:5);this.queue.push([5,10,15].includes(this.level)?'evolve':'grow')}}
  if(this.grade)this.queue.push(this.tier>0?'legacy':'boss');
  if(this.trial&&!last){this.queue.push('prism');this.trial=false}
- if(this.grade&&!last)this.queue.push(this.rush&&this.round%2===0?'gene':'prism');else if(this.wave%2===0&&!last)this.queue.push('gene');
+ // A boss improves the next mixed draft, even if this wave earned no level.
+ if(this.skillSystem){if(this.grade&&!last)this.prismCredits++}
+ else if(this.grade&&!last)this.queue.push(this.rush&&this.round%2===0?'gene':'prism');else if(this.wave%2===0&&!last)this.queue.push('gene');
  if(this.endless&&this.grade&&this.wave>=20)this.queue.push('anomaly');
  if(this.rush?[0,3,5].includes(this.round):[3,7,12,17].includes(this.wave)||this.heat>0&&this.wave%5===2)this.queue.push('road');
  this.queue.push(last?'win':'shop');this.advance()
@@ -794,7 +852,12 @@ class Run{
  if(next==='launch'){this.start();return}
  if(next==='win'){this.finish(true);return}
  this.opts=[];this.pending=-1;
- if(next==='grow'&&this.skillSystem){this.learnCards=Skills.options(this);if(this.learnCards.length){this.learnContext='level';this.go('skillLearn');return}}
+ if(this.skillSystem&&['grow','gene','prism'].includes(next)){
+  this.learnContext='level';this.draftSource=next;this.free=1;
+  this.prismatic=next==='prism'||next==='grow'&&this.prismCredits>0;
+  if(next==='grow'&&this.prismatic)this.prismCredits--;
+  this.draft();this.go('skillLearn');return
+ }
  if(next==='grow')this.opts=drawN(ids(6));
  if(next==='evolve')this.opts=this.route<0?[0,1,2]:[this.route];
  if(next==='prism'||next==='gene'){this.free=1;this.prismatic=next==='prism';this.deal();next='gene'}
@@ -802,29 +865,62 @@ class Run{
  if(next==='pet')this.opts=this.pet<0?drawN(ids(mates.length).filter(i=>i!==this.who)):[this.pet,...drawN(ids(mates.length).filter(i=>i!==this.pet),2)];
  if(next==='anomaly')this.opts=drawN(ids(anomalies.length).filter(i=>i!==this.mod));
  if(next==='boss'||next==='legacy')this.opts=[0,1,2];
- if(next==='shop'){this.rollShop();this.bridge.save('shop')}
+ if(next==='shop'){this.shopTab=0;this.rollShop();this.bridge.save('shop')}
  this.go(next)
  }
- deal(){
- let pool=ids(genes.length).filter(i=>!this.gen.includes(i)&&!this.opts.includes(i)&& (this.prismatic?rar(i)===2:rar(i)<2));
- if(pool.length<3)pool=ids(genes.length).filter(i=>!this.gen.includes(i)&&(!this.prismatic||rar(i)===2));
- let result=[];for(let j=0;j<3;j++){let t=this.prismatic?2:Number(rand()<min(.77,.29+this.wave*.021));
- let valid=pool.filter(i=>rar(i)===t);if(!valid.length)valid=pool;
- let a=valid.filter(i=>this.family(fam(i))||this.org.some(o=>parts[o.id][5]===fam(i)));
- let v=choice(a.length&&rand()<.47?a:valid);result.push(v);pool.splice(pool.indexOf(v),1)}
- this.opts=result
+ // One draft per level. Keep at least one skill whenever there is a legal
+ // upgrade or a learnable skill. A full or capped pool spills into mutations.
+ draft(previous=[]){
+  const base=ids(genes.length-basicStart).map(i=>basicStart+i).filter(i=>this.stack(i)<genes[i][2]);
+  const rare=ids(basicStart).filter(i=>!this.gen.includes(i));
+  const n=this.draftSource!=='grow'||this.prismatic?2:choice([1,2,2,2,3]);
+  const cards=Skills.options(this,3).slice(0,n);
+  const add=(pool)=>{
+   const candidates=pool.filter(i=>!cards.some(c=>c.gene===i));
+   if(!candidates.length)return false;
+   const fresh=candidates.filter(i=>!previous.some(c=>c.gene===i));
+   cards.push({gene:choice(fresh.length?fresh:candidates)});return true
+  };
+  if(this.prismatic)add(rare.filter(i=>rar(i)===2));
+  if(cards.length<4&&(!this.prismatic||rand()<.68))add(base);
+  while(cards.length<4){
+   const chance=rand(),tier=chance<min(.15,.035+this.wave*.006)?2:chance<min(.68,.28+this.wave*.018)?1:0;
+   if(rand()<.24&&add(base))continue;
+   if(!add(rare.filter(i=>rar(i)===tier)))add(rare)
+  }
+  this.learnCards=drawN(cards,4)
  }
- refreshGene(){let price=this.has(58)?0:2;if(this.free&&this.gold>=price){this.free--;this.gold-=price;this.deal();this.go('gene')}}
+ refreshDraft(){
+  const cost=this.has(58)?0:2;
+  if(this.view!=='skillLearn'||!this.free||this.gold<cost)return;
+  this.free=0;this.gold-=cost;this.draft(this.learnCards);this.go('skillLearn')
+ }
+ pickMutation(j){
+  if(this.view!=='skillLearn')return;
+  const i=this.learnCards[j]?.gene;
+  if(!Number.isInteger(i)||!genes[i])return;
+  if(i>=basicStart){
+   if(!this.mutate(i))return;
+   this.bridge.discover(i);this.sound('power');this.advance();return
+  }
+  if(this.gen.length>=6){this.pending=i;this.go('replace');return}
+  this.gainGene(i)
+ }
+ // Pre-skill simulation harness only. Browser saves always use the draft above.
+ deal(){
+  this.opts=drawN(ids(basicStart).filter(i=>!this.gen.includes(i)&&(this.prismatic?rar(i)===2:rar(i)<2)))
+ }
  gainGene(i,replace=-1){
- if(replace>=0)this.gen.splice(replace,1);
- this.gen.push(i);
+ if(!Number.isInteger(i)||i<0||i>=basicStart||this.gen.includes(i)||replace>=this.gen.length||replace<0&&this.gen.length>=6)return;
+ if(replace>=0)this.gen.splice(replace,1,i);
+ else this.gen.push(i);
  if(i===14&&this.pet<0){this.pet=0;this.petLv=1}
  if(i===31||i===34)this.heal(i===31?32:55);
  if(i===48){this.org.forEach(o=>o.star=min(4,o.star+1));this.fuse()}
  if(i===62){if(this.pet<0){this.pet=roll(mates.length);this.petLv=1}else{this.petLv=min(3,this.petLv+1);this.gold+=15}}
  if(i===67)this.shield(40);
  if(i===52)this.gold+=22;if(i===54)this.quest=this.kills;
- this.p.hp=min(this.maxhp,this.p.hp);this.bridge.discover(i);this.sound('power');this.advance()
+ this.p.r=this.has(34)?23:19;this.p.hp=min(this.maxhp,this.p.hp);this.bridge.discover(i);this.sound('power');this.advance()
  }
  choose(i){
  let p=this.p,view=this.view;if(!this.opts?.includes(i))return;
@@ -856,8 +952,8 @@ class Run{
  if(view==='pet'){this.petLv=this.pet===i?min(3,this.petLv+1):1;this.pet=i}
  this.advance()
  }
- get fee(){return this.family(5)>=6?0:this.has(50)?1:2}
- rollShop(){if(this.skillSystem){this.bag=Skills.rollShop(this);return}let pool=ids(15),a=this.org.filter(v=>v.star===1);if(a.length&&rand()<.61)pool.push(...a.map(v=>v.id),...a.map(v=>v.id));
+ get fee(){return this.has(50)?1:2}
+ rollShop(){if(this.skillSystem){this.bag=Skills.rollShop(this);if(this.weapons)Weapons.roll(this);return}let pool=ids(15),a=this.org.filter(v=>v.star===1);if(a.length&&rand()<.61)pool.push(...a.map(v=>v.id),...a.map(v=>v.id));
  let opt=drawN(pool,3).map((id,i)=>({id,star:i===2&&this.wave>5&&rand()<.47?2:1}));
  if(this.heat>0){
  let target=choice(this.org.filter(o=>o.star<4));if(target&&rand()<.7)opt[0]={id:target.id,star:target.star};
@@ -893,18 +989,27 @@ class Run{
  finish(win){this.bridge.finish(win);this.go(win?'won':'lost');if(win)this.sound('win')}
  pickSkill(j){
   const context=this.learnContext,card=context==='shop'?this.bag[j]:this.learnCards?.[j];
-  if(!card||card.sold||context==='shop'&&this.gold<card.cost){this.notice('金币不足或卡片不可用');return}
+  if(!card||card.skill===undefined||card.sold||context==='shop'&&this.gold<card.cost){this.notice('金币不足或卡片不可用');return}
   if(card.slot===undefined&&this.org.length>=4){this.pendingSkill=j;this.go('skillReplace');return}
   this.finishSkill(j)
  }
  finishSkill(j,replace=-1){
   const context=this.learnContext,card=context==='shop'?this.bag[j]:this.learnCards?.[j];
-  if(!card||card.sold||context==='shop'&&this.gold<card.cost||!Skills.learn(this,card,replace))return false;
+  if(!card||card.skill===undefined||card.sold||context==='shop'&&this.gold<card.cost||!Skills.learn(this,card,replace))return false;
   this.sound('power');if(context==='shop'){card.sold=true;this.gold-=card.cost;this.shopUpdate()}else this.advance();return true
  }
+ restore(cp){
+  Object.assign(this,JSON.parse(JSON.stringify(cp)));
+  this.restoreMutations(cp.mutations);
+  Skills.restore(this,cp);
+  Weapons.restore(this,cp);
+  this.prismCredits=Number.isSafeInteger(cp.prismCredits)?max(0,cp.prismCredits):0;
+  this.shopTab=cp.shopTab===1?1:0;
+  this.p.r=this.has(34)?23:19
+ }
  checkpoint(shop){
- let out={};for(let k of ['who','diff','wave','endless','mod','cleared','rush','round','order','foes','finds','level','xp','gold','kills','sec','p','org','gen','grafts','route','phase','pet','petLv','extra','trial','quest','pays','bag','discovery','wkills'])out[k]=this[k];
- return {...out,...(this.skillSystem?{skillSchema:1}:{}),stage:shop?'shop':'entry'}
+ let out={};for(let k of ['who','diff','wave','endless','mod','cleared','rush','round','order','foes','finds','level','xp','gold','kills','sec','p','org','gen','grafts','weapons','armory','shopTab','mutations','prismCredits','route','phase','pet','petLv','extra','trial','quest','pays','bag','discovery','wkills'])out[k]=this[k];
+ return {...out,...(this.skillSystem?{skillSchema:2}:{}),stage:shop?'shop':'entry'}
  }
 }
 if(typeof module!=='undefined')module.exports=Run
