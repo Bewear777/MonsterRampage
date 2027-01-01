@@ -34,7 +34,7 @@ for(let who=0;who<13;who++)for(let route=0;route<3;route++){
   assert.equal(Skills.name(o),f.name);assert.equal(Skills.describe(o),f.desc);
   assert(![x,y].some(k=>f.name.includes(Skills.get(k).name)));
   assert.equal(o.id,f.visual);assert.deepEqual(Skills.ready(g),[1]);
-  assert(!Skills.available(g).some(d=>d.key===x||d.key===y));
+  assert(Skills.available(g).some(d=>d.key===x));assert(Skills.available(g).some(d=>d.key===y));
   assert(!Skills.fuse(g,0,1));assert(!Skills.fuse(g,1,0));
   assert(!Skills.learn(g,{slot:0,skill:o.skill}));
   g.org.pop();g.timer=30;Skills.updateLab(g,.1);assert(!g.lab);
@@ -59,14 +59,14 @@ assert.equal(casts,585);assert.equal(pairs.size,429);
 assert.equal(examples.size,15);assert.equal(signatures.size,15);
 console.table([...examples.values()]);
 // The original 3.0 four-to-six-input chains release their later ingredients.
-// The oldest pair remains consumed and the resulting object stays terminal.
+// The oldest pair remains an independent result; its ingredients can be relearned.
 for(let n=2;n<=6;n++){
  const g=stage(5),cp=JSON.parse(JSON.stringify(g.checkpoint(true)));
  cp.skillSchema=1;delete cp.weapons;delete cp.armory;
  cp.org=[{skill:51,id:8,star:4,combo:[51,50,53,52,54,55].slice(0,n)}];
  g.restore(cp);
  assert.equal(Skills.name(g.org[0]),'北辰霜印');assert.deepEqual(g.org[0].combo,[50,51]);
- assert.deepEqual(Skills.available(g).map(d=>d.key),[52,53,54,55]);
+ assert.deepEqual(Skills.available(g).map(d=>d.key),[50,51,52,53,54,55]);
  assert(Skills.learn(g,{skill:53}));g.org[1].star=4;
  g.go('research');g.labPicks=[0,1];
  const before=JSON.stringify(g.org);assert(!Skills.completeLab(g));

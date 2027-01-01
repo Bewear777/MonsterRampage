@@ -58,34 +58,44 @@ const Skills=(()=>{
  const eligible=g=>book.filter(d=>d.who===g.who&&(d.branch===-1||d.branch===g.route));
  const create=(k,star=1)=>({skill:k,id:get(k).visual,star,cd:0});
  const label=o=>o.combo?'高级 Lv.'+o.star:'Lv.'+o.star;
- const available=g=>eligible(g).filter(d=>!g.org.some(o=>keys(o).includes(d.key)));
+ // A fusion is an independent finished skill, not ownership of its ingredients.
+ // Consumed base skills can be learned again from Lv.1; only equipped bases block duplicates.
+ const available=g=>eligible(g).filter(d=>!g.org.some(o=>!o.combo&&o.skill===d.key));
+ const pairKey=kk=>kk.slice().sort((a,b)=>a-b).join(':');
  function init(g){g.org=[create(g.who*10),create(g.who*10+1)]}
  function restore(g,cp){
-  const valid=new Set(eligible(g).map(d=>d.key)),used=new Set(),out=[];
+  const valid=new Set(eligible(g).map(d=>d.key)),used=new Set(),fusions=new Set(),out=[];
   const saved=Array.isArray(cp.org)?cp.org:[];
   for(const o of (cp.skillSchema?saved:saved.slice().sort((a,b)=>b.star-a.star))){
    if(out.length>=4)break;
    // A 3.0 chain stores the first fusion first. Consume that pair exactly
    // once; any further ingredients can be learned again from level one.
    const fused=Array.isArray(o.combo);
-   let kk=[...new Set(fused?o.combo:[o.skill])].filter(k=>valid.has(k)&&!used.has(k)).slice(0,2);
-   if(fused&&kk.length!==2)continue;
+   let kk=[...new Set(fused?o.combo:[o.skill])].filter(k=>valid.has(k)&&(fused||!used.has(k))).slice(0,2);
+   if(fused&&(kk.length!==2||fusions.has(pairKey(kk))))continue;
    if(!kk.length){
+    if(cp.skillSchema)continue;
     const match=eligible(g).find(d=>d.visual===o.id&&!used.has(d.key))||eligible(g).find(d=>!used.has(d.key));
     if(!match)continue;
     kk=[match.key]
    }
    out.push(fused?fusionSlot(kk):create(kk[0],clamp(Math.floor(Number(o.star))||1,1,4)));
-   kk.forEach(k=>used.add(k))
+   if(fused)fusions.add(pairKey(kk));else used.add(kk[0])
   }
   g.org=out.length?out:[create(g.who*10)];
   if(cp.stage==='shop'&&!cp.skillSchema)g.rollShop();
+  // Old exhausted-pool shops had only a consumable. Refill missing skill offers
+  // without charging a reroll, removing purchases, or restocking sold cards.
+  else if(cp.stage==='shop'&&g.org.length<4&&available(g).length&&Array.isArray(g.bag)&&!g.bag.some(c=>c.skill!==undefined)){
+   g.bag=[...rollShop(g).filter(c=>c.skill!==undefined),...g.bag];
+  }
  }
  function options(g,n=3){
   let upgrades=g.org.flatMap((o,i)=>o.star<4?[{slot:i,skill:o.skill}]:[]),news=available(g).map(d=>({skill:d.key}));
   let result=[];
   const unique=news.filter(c=>get(c.skill).branch===g.route&&g.route>=0);
   if(unique.length)result.push(choice(unique));
+  else if(g.org.length<4&&news.length)result.push(choice(news));
   if(upgrades.length)result.push(choice(upgrades));
   const remaining=news.filter(c=>!result.includes(c));
   if(remaining.length&&result.length<2)result.push(choice(remaining));
@@ -94,7 +104,7 @@ const Skills=(()=>{
  }
  function card(g,c){return c.slot!==undefined?g.org[c.slot]:create(c.skill)}
  function learn(g,c,replace=-1){
-  if(c.slot!==undefined){const o=g.org[c.slot];if(!o||o.skill!==c.skill||o.star>=4)return false;o.star++;o.cd=0;return true}
+  if(c.slot!==undefined){const o=g.org[c.slot];if(!o||o.combo||o.skill!==c.skill||o.star>=4)return false;o.star++;o.cd=0;return true}
   if(!available(g).some(d=>d.key===c.skill))return false;
   if(g.org.length<4)g.org.push(create(c.skill));
   else if(replace>=0&&replace<g.org.length){g.org.splice(replace,1,create(c.skill));if(g.who===4){g.p.base+=2;g.heal(2)}}
@@ -111,17 +121,22 @@ const Skills=(()=>{
    return o.star===4&&!o.combo&&d?.who===g.who&&(d.branch===-1||d.branch===g.route)?[i]:[]
   })
  }
- function fuse(g,a,b){
+ function canFuse(g,a,b){
   const slots=ready(g);
   if(a===b||!slots.includes(a)||!slots.includes(b))return false;
   const kk=[g.org[a].skill,g.org[b].skill];
-  if(kk[0]===kk[1])return false;
+  return kk[0]!==kk[1]&&!g.org.some(o=>o.combo&&pairKey(o.combo)===pairKey(kk))
+ }
+ function fuse(g,a,b){
+  if(!canFuse(g,a,b))return false;
+  const kk=[g.org[a].skill,g.org[b].skill];
   const lo=Math.min(a,b),hi=Math.max(a,b);
   g.org.splice(hi,1);g.org.splice(lo,1,fusionSlot(kk));
   return true
  }
  function updateLab(g,dt){
-  if(ready(g).length<2){g.lab=null;return}
+  const slots=ready(g);
+  if(!slots.some((a,i)=>slots.slice(i+1).some(b=>canFuse(g,a,b)))){g.lab=null;return}
   if(!g.lab&&!g.labUsed&&(g.grade||g.timer>6)){
    const a=rand()*tau;let q=null;
    for(let i=0;i<24;i++){let p=offset(g.p,a+i*2.4,235+(i>12?80:0));if(p.x>X+40&&p.x<W-X-40&&p.y>Y+40&&p.y<H-Y-40&&(!g.field.site||dist(p,g.field.site)>125)){q=p;break}}
@@ -134,7 +149,7 @@ const Skills=(()=>{
  }
  function completeLab(g){
   if(g.view!=='research'||g.labPicks?.length!==2||!fuse(g,...g.labPicks))return false;
-  const fusedName=name(g.org[Math.min(...g.labPicks)]),lab=g.lab;g.lab=null;g.labUsed=true;g.labPicks=[];g.go('play');g.fxAt(lab||g.p,'#ffe7a0',140,.8);g.notice('获得「'+fusedName+'」· 腾出 1 个技能槽');g.sound('power');g.bridge.save();return true
+  const fusedName=name(g.org[Math.min(...g.labPicks)]),lab=g.lab;g.lab=null;g.labUsed=true;g.labPicks=[];g.go('play');g.fxAt(lab||g.p,'#ffe7a0',140,.8);g.notice('获得「'+fusedName+'」· 空槽可重新学习原始技能');g.sound('power');g.bridge.save();return true
  }
  function leaveLab(g){if(g.lab){g.lab.progress=0;g.lab.exitUntil=g.t+1.3}g.labPicks=[];g.go('play')}
  const scale=[0,1,1.30,1.64,2.0];
@@ -446,5 +461,5 @@ const Skills=(()=>{
   if(g.has(8)&&(++g.skillStorm%4===0))g.blast(target,150,38,'#f8e196');
   if(g.has(9)&&f)g.blast(target,125,34,'#c9acff')
  }
- return {book,recipes,cooldown,get,keys,name,describe,fusionProfile,eligible,create,label,available,init,restore,options,card,learn,rollShop,ready,fuse,updateLab,completeLab,leaveLab,cast};
+ return {book,recipes,cooldown,get,keys,name,describe,fusionProfile,eligible,create,label,available,init,restore,options,card,learn,rollShop,ready,canFuse,fuse,updateLab,completeLab,leaveLab,cast};
 })();

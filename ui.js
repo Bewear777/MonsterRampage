@@ -120,10 +120,10 @@ document.addEventListener('click',event=>{
  for(const node of chosen.parentNode.children)node.classList.toggle('on',node===chosen)
 });
 function guide(idx=0){
- activeModal='book';tabIndex=idx;let tabs=['玩法','技能','基因','融合','首领','收藏','武器'],intro=['最佳波次 '+profile.best+' / 20　·　通关 '+profile.wins+' 次','每个角色 10 项可选技能；每局最多 4 槽、4 级。','已发现 '+profile.book.length+' / '+genes.length+'　·　普通可叠加，高阶独立生效','两项满级原始技能合成一项新技能，成品不可再融合。','击败首领 '+profile.hunted.length+' / 8　·　战斗超过 60 秒首领狂暴。','已进化 '+profile.ev.length+' / '+beasts.length*3+'　·　已通关 '+profile.marks.length+' / '+beasts.length+' 只怪兽','18 种武器 · 4 种固定品质 · 击败首领掉落 · 同系 2/3 件套'];
+ activeModal='book';tabIndex=idx;let tabs=['玩法','技能','基因','融合','首领','收藏','武器'],intro=['最佳波次 '+profile.best+' / 20　·　通关 '+profile.wins+' 次','每个角色 10 项可选技能；每局最多 4 槽、4 级。','已发现 '+profile.book.length+' / '+genes.length+'　·　普通可叠加，高阶独立生效','两项满级原始技能合成一项新技能，成品不可再融合；原料可从 Lv.1 重新学习。','击败首领 '+profile.hunted.length+' / 8　·　战斗超过 60 秒首领狂暴。','已进化 '+profile.ev.length+' / '+beasts.length*3+'　·　已通关 '+profile.marks.length+' / '+beasts.length+' 只怪兽','18 种武器 · 4 种固定品质 · 击败首领掉落 · 同系 2/3 件套'];
  let header='<div class="tabs">'+tabs.map((s,i)=>btn('book:'+i,s,idx===i?'on':'')).join('')+'</div>',body='';
  if(!idx)body=[
- ['paw','怪兽大暴走 3.3 · 战利品版','左半屏拖动摇杆移动，右手点冲刺或专属技，靠近敌人自动攻击。点全屏或开始游戏会尝试横屏。系统不支持时，横过手机就能操作旋转后的画面。电脑用 WASD 或方向键移动，空格或 Shift 冲刺，E 或 J 释放专属技，Esc 或 P 暂停。'],
+ ['paw','怪兽大暴走 3.3.1 · 战利品版','左半屏拖动摇杆移动，右手点冲刺或专属技，靠近敌人自动攻击。点全屏或开始游戏会尝试横屏。系统不支持时，横过手机就能操作旋转后的画面。电脑用 WASD 或方向键移动，空格或 Shift 冲刺，E 或 J 释放专属技，Esc 或 P 暂停。'],
  ['dash','闪避蓄能','装备同系两件武器后，完美闪避会点亮三格菱晶。下一次同系武器攻击立刻触发套装效果。平时同系武器每攻击四次也能触发。'],
  ['shield','打断与破甲','精英蓄力时会亮出三道红线。冲刺穿过它可打断齐射并使它短暂眩晕。首领半血后亮起金甲，冲刺穿过首领可提前破甲。'],
  ['bolt','自动大招','在选角页或暂停设置中开启自动大招。专属技冷却完毕，有活着的敌人进入有效范围就会施放。随时可以手动抢先释放。橙色本能条满时的暴走仍会独立触发。'],
@@ -138,7 +138,7 @@ function guide(idx=0){
  ['dash','闪避与暴走','迎着敌人或飞弹冲刺能触发完美闪避。橙色本能条满后自动暴走，直接命中以金色暴击显示原有的 1.55 倍伤害，攻速提高并触发种族能力。花谷小队暴走时，蜜团蜂召出工蜂并加盾，泡泡螈回血并掀起冰环，芽角鹿发射八片叶刃。'],
  ['dna','长成新模样','收集绿色经验晶石，蓝条满后，学习、升级技能与基因突变随机四选一。5 级选择进化路线，10、15 级沿这条路线蜕变。特写期间战斗暂停，可跳过。关闭动态特写或开启系统减弱动态效果时会展示静态对比。普通突变可叠加。银穗、金耀、虹彩共用 6 个高阶槽，替换前可以取消。'],
  ['egg','伙伴与冒险','第 3 波后可去孵化室，重选同一伙伴可进化。试炼巢穴过关后能额外四选一，必含虹彩基因，精英有护盾、疾跑、分裂或吸血能力。'],
- ['coin','商店与利息','每波结算，每存 10 金得 1 金利息，最多 5 金。所有角色开局随机获得一把普通武器；击败首领会掉落随机品质武器。武器可出售，不可购买或升级；同系不同武器可激活套装。两项原始技能达到 Lv.4 后，战场刷新研究站。'],
+ ['coin','商店与利息','每波结算，每存 10 金得 1 金利息，最多 5 金。所有角色开局随机获得一把普通武器；击败首领会掉落随机品质武器。武器可出售，不可购买或升级；同系不同武器可激活套装。两项原始技能达到 Lv.4 后，战场刷新研究站。融合后的空槽可重新学习原技能。'],
  ['shield','挑战首领','冒险第 5、10、15、20 波，从两位首领中选择一位。前 3 次获胜可移植器官，下次升级必含虹彩基因，最后一次解锁新足迹。红色预警圈和红色飞弹要及时躲开。']
  ].map(a=>lineIcon(badge(a[0],'#259380'),a[1],a[2])).join('');
  if(idx===1){const who=game?.who??profile.who;body='<h3>'+beasts[who][0]+' · 共同技能</h3>'+Skills.book.filter(d=>d.who===who&&d.branch<0).map(d=>lineIcon(skillBadge(d),d.name+' '+chip(d.school),d.desc+' · '+d.cd.toFixed(1)+' 秒')).join('')+beasts[who][11].map((r,j)=>'<h3>'+r[0]+' · 分支专属</h3>'+Skills.book.filter(d=>d.who===who&&d.branch===j).map(d=>lineIcon(skillBadge(d),d.name+' '+chip(d.school),d.desc+' · '+d.cd.toFixed(1)+' 秒')).join('')).join('')}
@@ -186,7 +186,7 @@ function slots(g,shop){
 }
 function skillCard(g,c,j,act='skillPick',shop=false){
  const d=Skills.get(c.skill),o=c.slot!==undefined?g.org[c.slot]:Skills.create(c.skill);
- const stale=!o||o.skill!==c.skill||c.slot!==undefined&&o.star>=4||c.slot===undefined&&!Skills.available(g).some(x=>x.key===c.skill);
+ const stale=!o||o.skill!==c.skill||c.slot!==undefined&&(o.combo||o.star>=4)||c.slot===undefined&&!Skills.available(g).some(x=>x.key===c.skill);
  const title=stale?d.name:Skills.name(o),stage=c.slot!==undefined?('Lv.'+(o?.star||1)+' → '+min(4,(o?.star||1)+1)):'学习 Lv.1';
  const tag=(d.branch<0?'共同':'分支')+' · '+d.school;
  const action=c.slot===undefined?'学技能':'升技能';
@@ -211,13 +211,13 @@ function skillView(g,v){
  }
  if(v==='research'){
   const ps=g.labPicks||[],selected=ps.map(i=>Skills.name(g.org[i])).join(' + '),fusion=ps.length===2?Skills.fusionProfile(ps.flatMap(i=>Skills.keys(g.org[i]))):null;
-  const ready=Skills.ready(g);
-  const preview=fusion?'<b>'+fusion.name+'</b> '+chip(fusion.pair)+'　'+fusion.desc+' · '+fusion.cd+' 秒':'已选 '+ps.length+' / 2　'+(selected||'选择两项满级技能，预览新技能');
-  sheet('研究站 · 技能融合','消耗两项 Lv.4 原始技能 · 腾出一槽 · 成品不可再融合',
+  const ready=Skills.ready(g),legal=ps.length===2&&Skills.canFuse(g,...ps);
+  const preview=fusion&&!legal?'已拥有同一配方的融合技，请选择另一对。':fusion?'<b>'+fusion.name+'</b> '+chip(fusion.pair)+'　'+fusion.desc+' · '+fusion.cd+' 秒':'已选 '+ps.length+' / 2　'+(selected||'选择两项满级技能，预览新技能');
+  sheet('研究站 · 技能融合','消耗两项 Lv.4 原始技能 · 原料可重新学习 · 成品不可再融合',
    '<div class="researchInfo" aria-live="polite">'+preview+'</div><div class="cards skillChoices">'+g.org.map((o,i)=>{
     const status=o.combo?'已融合':ps.includes(i)?'已选 ✓':ready.includes(i)?'可融合':'未满级';
     return tile('labPick:'+i,slotBadge(o),Skills.name(o)+' '+chip(o.combo?'高级':Skills.get(o.skill).school+' · '+Skills.label(o)),Skills.describe(o),chip(status,ps.includes(i)?'green':''),'skillCard '+(ps.includes(i)?'selectedSkill':''),!ready.includes(i))
-   }).join('')+'</div>',actions(btn('labLeave','离开','btn alt'),btn('labConfirm',fusion?'融合为「'+fusion.name+'」':'确认融合','primary',!fusion)),'wide skillSheet research');return
+   }).join('')+'</div>',actions(btn('labLeave','离开','btn alt'),btn('labConfirm',fusion?'融合为「'+fusion.name+'」':'确认融合','primary',!legal)),'wide skillSheet research');return
  }
 }
 function buildInfo(g){

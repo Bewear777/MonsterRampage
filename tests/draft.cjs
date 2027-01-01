@@ -30,9 +30,9 @@ function check(g,prism=false){
 for(let h=0;h<13;h++)for(const route of [-1,0,1,2]){
  const g=new Run(h,1,bridge);g.start();g.route=route;g.phase=route<0?0:1;
  for(let turn=0;turn<140;turn++){
-  if(turn===40)g.org.forEach(o=>o.star=4);
+  if(turn===40)g.org=Skills.eligible(g).slice(0,4).map(d=>Skills.create(d.key,4));
   if(turn===70){
-   // Exhaust every available skill by putting each legal pair through a lab.
+   // All available skills appear as fusion ingredients; bases can be relearned.
    const done=[],pool=Skills.eligible(g);
    for(let j=0;j<pool.length;j+=2){g.org=[Skills.create(pool[j].key,4),Skills.create(pool[j+1].key,4)];assert(Skills.fuse(g,0,1));done.push(g.org[0])}
    g.org=done
